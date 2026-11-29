@@ -7,3 +7,5 @@ target/
 
 .env
 backups/
+.env.local
+local-build/
