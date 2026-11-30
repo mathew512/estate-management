@@ -3,20 +3,37 @@ import { h, badge, loading, errorBox, field } from './ui.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderCaretaker } from './views/caretaker.js';
 import { renderTenantHome } from './views/tenant.js';
+import { renderProperties } from './views/properties.js';
+import { renderProperty } from './views/property.js';
 
 const STAFF = ['ADMIN', 'PROPERTY_MANAGER', 'ACCOUNTANT'];
+const PROPERTY_VIEWERS = ['ADMIN', 'PROPERTY_MANAGER', 'ACCOUNTANT', 'CARETAKER'];
+
+// ':id' matches a record id (a UUID) and is passed to the screen as params.id.
+const ID_PATTERN = '([0-9a-fA-F-]{36})';
 
 // Add a screen here and it appears in the menu of every role listed for it.
-const routes = {
-  '/dashboard': { title: 'Dashboard', roles: STAFF, render: renderDashboard },
-  '/my-work': { title: 'My work', roles: ['CARETAKER'], render: renderCaretaker },
-  '/my-home': { title: 'My home', roles: ['TENANT'], render: renderTenantHome },
-};
+// A screen marked hidden is reached by a link, not from the menu.
+const routes = [
+  { path: '/dashboard', title: 'Dashboard', roles: STAFF, render: renderDashboard },
+  { path: '/my-work', title: 'My work', roles: ['CARETAKER'], render: renderCaretaker },
+  { path: '/my-home', title: 'My home', roles: ['TENANT'], render: renderTenantHome },
+  { path: '/properties', title: 'Properties', roles: PROPERTY_VIEWERS, render: renderProperties },
+  { path: '/properties/:id', title: 'Property', roles: PROPERTY_VIEWERS, hidden: true, render: renderProperty },
+].map(r => ({ ...r, regex: new RegExp('^' + r.path.replace(':id', ID_PATTERN) + '$') }));
 
 const root = document.getElementById('app');
 let routeRun = 0;
 let validated = false;
 let notice = '';
+
+function matchRoute(path) {
+  for (const r of routes) {
+    const match = r.regex.exec(path);
+    if (match) return { def: r, params: { id: match[1] } };
+  }
+  return null;
+}
 
 function homeFor(role) {
   if (STAFF.includes(role)) return '/dashboard';
@@ -73,9 +90,13 @@ function renderLogin() {
 }
 
 function renderLayout(user, path) {
-  const links = Object.entries(routes)
-    .filter(([, def]) => def.roles.includes(user.role))
-    .map(([p, def]) => h('a', { href: '#' + p, class: p === path ? 'active' : null, text: def.title }));
+  const links = routes
+    .filter(r => !r.hidden && r.roles.includes(user.role))
+    .map(r => h('a', {
+      href: '#' + r.path,
+      class: (path === r.path || path.startsWith(r.path + '/')) ? 'active' : null,
+      text: r.title,
+    }));
 
   const main = h('main', { class: 'container' });
   root.replaceChildren(
@@ -116,16 +137,17 @@ async function route() {
   }
 
   const user = session.user;
-  const def = routes[path];
-  if (!def || !def.roles.includes(user.role)) { go(homeFor(user.role)); return; }
+  const found = matchRoute(path);
+  if (!found || !found.def.roles.includes(user.role)) { go(homeFor(user.role)); return; }
 
+  const def = found.def;
   document.title = def.title + ' - Kasa Estate';
   const main = renderLayout(user, path);
   main.append(loading());
 
   const content = h('div', {});
   try {
-    await def.render(content, user);
+    await def.render(content, user, found.params);
   } catch (err) {
     if (run !== routeRun) return;
     if (err instanceof ApiError && err.status === 401) { notice = err.message; go('/login'); return; }

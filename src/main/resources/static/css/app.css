@@ -58,3 +58,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #9fd2c3; border-c
 .login-card h1 { text-align: center; }
 .login-card .muted { text-align: center; }
 .login-card .btn { width: 100%; }
+
+.container a { color: var(--brand); }
+.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; max-width: 760px; }

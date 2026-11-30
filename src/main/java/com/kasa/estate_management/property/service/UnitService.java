@@ -59,19 +59,31 @@ public class UnitService {
         return unitRepository.findByPropertyId(propertyId);
     }
 
+    /**
+     * Manual changes are only for taking a vacant unit out of service and back. Whether a unit is
+     * occupied is decided by its lease, so it can neither be set nor cleared here.
+     */
     @Transactional
     public Unit updateStatus(UUID unitId, UnitStatus newStatus) {
         Unit unit = unitRepository.findById(unitId)
             .orElseThrow(() -> new IllegalArgumentException("Unit not found: " + unitId));
 
         UnitStatus previous = unit.getStatus();
+        if (previous == newStatus) {
+            return unit;
+        }
+        if (newStatus == UnitStatus.OCCUPIED) {
+            throw new IllegalArgumentException("A unit becomes occupied when a lease is created for it");
+        }
+        if (previous == UnitStatus.OCCUPIED) {
+            throw new IllegalArgumentException("A unit with an active lease cannot be changed here. End the lease first.");
+        }
+
         unit.setStatus(newStatus);
         Unit saved = unitRepository.save(unit);
 
-        if (previous != newStatus) {
-            auditService.record(AuditAction.UNIT_STATUS_CHANGED, "UNIT", saved.getId(),
-                "Unit " + saved.getUnitNumber() + " status changed from " + previous + " to " + newStatus);
-        }
+        auditService.record(AuditAction.UNIT_STATUS_CHANGED, "UNIT", saved.getId(),
+            "Unit " + saved.getUnitNumber() + " status changed from " + previous + " to " + newStatus);
         return saved;
     }
 }
