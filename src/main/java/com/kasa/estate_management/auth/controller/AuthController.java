@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -54,6 +55,12 @@ public class AuthController {
 
         String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
         return ResponseEntity.ok(new LoginResponse(token, "Bearer", toUserResponse(user)));
+    }
+
+    /** Who is logged in. The web app calls this on load to confirm its token still works. */
+    @GetMapping("/me")
+    public UserResponse me(@AuthenticationPrincipal User user) {
+        return toUserResponse(user);
     }
 
     private UserResponse toUserResponse(User user) {

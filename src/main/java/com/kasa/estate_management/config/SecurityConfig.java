@@ -38,6 +38,12 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/password-reset/**").permitAll()
 
+                // The web app itself (HTML, CSS and JavaScript contain no data, the API does)
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.ico", "/css/**", "/js/**").permitAll()
+
+                // Any logged-in user may ask who they are
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
+
                 // Safaricom calls this without a JWT; the secret in the URL protects it
                 .requestMatchers(HttpMethod.POST, "/api/v1/payments/mpesa/callback/**").permitAll()
 
