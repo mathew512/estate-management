@@ -66,3 +66,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #9fd2c3; border-c
 .toolbar .field { margin-bottom: 0; }
 .toolbar input, .toolbar select { min-width: 220px; }
 .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+
+.totals { color: var(--muted); margin: .25rem 0 .75rem; }
+.month-picker { display: flex; gap: .4rem; }
+.month-picker select { min-width: 0; }
+.back { margin: 0 0 .75rem; }

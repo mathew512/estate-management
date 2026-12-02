@@ -109,7 +109,8 @@ public class InvoiceService {
 
     /**
      * Flags every unpaid or partially paid invoice whose due date has passed as OVERDUE,
-     * and queues one reminder per invoice.
+     * and queues one reminder per invoice. The invoices are locked while this runs, so a payment
+     * arriving at the same moment waits instead of being overwritten.
      */
     @Transactional
     public int markOverdueInvoices(LocalDate today) {
@@ -130,7 +131,13 @@ public class InvoiceService {
 
     @Transactional
     public Invoice applyPenalty(UUID invoiceId, BigDecimal penaltyAmount) {
-        Invoice invoice = getById(invoiceId);
+        // Locked, so a payment arriving at the same moment cannot be overwritten by this change.
+        Invoice invoice = invoiceRepository.findByIdForUpdate(invoiceId)
+            .orElseThrow(() -> new IllegalArgumentException("Invoice not found: " + invoiceId));
+
+        if (invoice.getStatus() == InvoiceStatus.PAID) {
+            throw new IllegalArgumentException("A fully paid invoice cannot take a penalty");
+        }
 
         invoice.setPenaltyAmount(invoice.getPenaltyAmount().add(penaltyAmount));
         Invoice saved = invoiceRepository.save(invoice);
@@ -145,7 +152,8 @@ public class InvoiceService {
 
     @Transactional
     public Invoice markOverdue(UUID invoiceId) {
-        Invoice invoice = getById(invoiceId);
+        Invoice invoice = invoiceRepository.findByIdForUpdate(invoiceId)
+            .orElseThrow(() -> new IllegalArgumentException("Invoice not found: " + invoiceId));
 
         if (invoice.getStatus() == InvoiceStatus.PAID) {
             throw new IllegalArgumentException("Cannot mark a fully paid invoice as overdue");

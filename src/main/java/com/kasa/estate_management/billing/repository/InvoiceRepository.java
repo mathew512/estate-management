@@ -26,6 +26,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
 
     boolean existsByLeaseIdAndPeriodMonth(UUID leaseId, LocalDate periodMonth);
 
+    /** Locked, so the overdue sweep cannot overwrite a payment that lands while it runs. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<Invoice> findByStatusInAndDueDateBefore(Collection<InvoiceStatus> statuses, LocalDate date);
 
     List<Invoice> findByLeaseTenantIdOrderByPeriodMonthDesc(UUID tenantId);

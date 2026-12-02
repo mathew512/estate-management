@@ -19,7 +19,7 @@ export async function renderDashboard(el) {
         money(summary.totalArrears) + ' outstanding'),
       stat('Open complaints', String(summary.openComplaints), 'Pending or in progress')),
     card('Overdue invoices', table([
-      { label: 'Tenant', render: r => r.tenantName },
+      { label: 'Tenant', render: r => h('a', { href: '#/invoices/' + r.invoiceId, text: r.tenantName }) },
       { label: 'Unit', render: r => r.propertyName + ' / ' + r.unitNumber },
       { label: 'Month', render: r => monthLabel(r.periodMonth) },
       { label: 'Due', render: r => date(r.dueDate) },

@@ -5,6 +5,8 @@ import { renderProperties } from './views/properties.js';
 import { renderProperty } from './views/property.js';
 import { renderTenants } from './views/tenants.js';
 import { renderLeases } from './views/leases.js';
+import { renderInvoices } from './views/invoices.js';
+import { renderInvoice } from './views/invoice.js';
 
 export const STAFF = ['ADMIN', 'PROPERTY_MANAGER', 'ACCOUNTANT'];
 const PROPERTY_VIEWERS = [...STAFF, 'CARETAKER'];
@@ -22,6 +24,8 @@ export const routes = [
   { path: '/properties/:id', title: 'Property', roles: PROPERTY_VIEWERS, hidden: true, render: renderProperty },
   { path: '/tenants', title: 'Tenants', roles: STAFF, render: renderTenants },
   { path: '/leases', title: 'Leases', roles: STAFF, render: renderLeases },
+  { path: '/invoices', title: 'Invoices', roles: STAFF, render: renderInvoices },
+  { path: '/invoices/:id', title: 'Invoice', roles: STAFF, hidden: true, render: renderInvoice },
 ].map(r => ({ ...r, regex: new RegExp('^' + r.path.replace(':id', ID_PATTERN) + '$') }));
 
 export function homeFor(role) {

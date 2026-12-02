@@ -1,14 +1,20 @@
 package com.kasa.estate_management.billing.controller;
 
-import com.kasa.estate_management.billing.dto.BillingDtos.*;
+import com.kasa.estate_management.billing.dto.BillingDtos.ApplyPenaltyRequest;
+import com.kasa.estate_management.billing.dto.BillingDtos.GenerateInvoiceRequest;
+import com.kasa.estate_management.billing.dto.BillingDtos.InvoiceResponse;
+import com.kasa.estate_management.billing.dto.InvoiceViews.InvoiceListItem;
 import com.kasa.estate_management.billing.model.Invoice;
 import com.kasa.estate_management.billing.model.InvoiceStatus;
+import com.kasa.estate_management.billing.service.InvoiceQueryService;
 import com.kasa.estate_management.billing.service.InvoiceService;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,9 +23,11 @@ import java.util.UUID;
 public class InvoiceController {
 
     private final InvoiceService invoiceService;
+    private final InvoiceQueryService invoiceQueryService;
 
-    public InvoiceController(InvoiceService invoiceService) {
+    public InvoiceController(InvoiceService invoiceService, InvoiceQueryService invoiceQueryService) {
         this.invoiceService = invoiceService;
+        this.invoiceQueryService = invoiceQueryService;
     }
 
     @PostMapping("/generate")
@@ -30,21 +38,25 @@ public class InvoiceController {
     }
 
     @PatchMapping("/{id}/penalty")
-    public InvoiceResponse applyPenalty(@PathVariable UUID id, @Valid @RequestBody ApplyPenaltyRequest request) {
+    public InvoiceResponse applyPenalty(@PathVariable("id") UUID id,
+                                        @Valid @RequestBody ApplyPenaltyRequest request) {
         return toResponse(invoiceService.applyPenalty(id, request.penaltyAmount()));
     }
 
     @GetMapping("/{id}")
-    public InvoiceResponse getById(@PathVariable UUID id) {
-        return toResponse(invoiceService.getById(id));
+    public InvoiceListItem getById(@PathVariable("id") UUID id) {
+        return invoiceQueryService.get(id);
     }
 
+    /** All filters are optional: ?status=, ?month=2026-11-01 (any day in the month), ?q= tenant, unit or property. */
     @GetMapping
-    public List<InvoiceResponse> getByStatus(@RequestParam(required = false) InvoiceStatus status) {
-        List<Invoice> invoices = (status != null)
-            ? invoiceService.getByStatus(status)
-            : invoiceService.getByStatus(InvoiceStatus.PENDING);
-        return invoices.stream().map(this::toResponse).toList();
+    public List<InvoiceListItem> list(
+        @RequestParam(name = "status", required = false) InvoiceStatus status,
+        @RequestParam(name = "month", required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate month,
+        @RequestParam(name = "q", required = false) String q
+    ) {
+        return invoiceQueryService.search(status, month, q);
     }
 
     private InvoiceResponse toResponse(Invoice i) {

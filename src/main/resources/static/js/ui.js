@@ -102,3 +102,35 @@ export function today() {
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'];
+
+/**
+ * Month and year pickers. Safari has no month input, so two selects are used.
+ * value is 'YYYY-MM', or '' when allowAny is set and no month is chosen.
+ */
+export function monthPicker(options) {
+  const allowAny = !!(options && options.allowAny);
+  const now = new Date();
+
+  const monthSelect = h('select', {},
+    allowAny ? h('option', { value: '', text: 'Any month' }) : null,
+    MONTH_NAMES.map((name, i) => h('option', { value: String(i + 1).padStart(2, '0'), text: name })));
+
+  const years = [];
+  for (let y = now.getFullYear() + 1; y >= now.getFullYear() - 3; y--) years.push(y);
+  const yearSelect = h('select', {}, years.map(y => h('option', { value: String(y), text: String(y) })));
+
+  yearSelect.value = String(now.getFullYear());
+  monthSelect.value = allowAny ? '' : String(now.getMonth() + 1).padStart(2, '0');
+
+  return {
+    el: h('div', { class: 'month-picker' }, monthSelect, yearSelect),
+    get value() { return monthSelect.value ? yearSelect.value + '-' + monthSelect.value : ''; },
+    onChange(fn) {
+      monthSelect.addEventListener('change', fn);
+      yearSelect.addEventListener('change', fn);
+    },
+  };
+}
