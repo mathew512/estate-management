@@ -62,6 +62,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/complaints/**")
                     .hasAnyRole("ADMIN", "PROPERTY_MANAGER", "CARETAKER")
 
+                // Who a complaint can be assigned to
+                .requestMatchers("/api/v1/staff/**").hasAnyRole("ADMIN", "PROPERTY_MANAGER")
+
                 // Tenant self-service: tenants only ever see their own data
                 .requestMatchers("/api/v1/me/**").hasRole("TENANT")
 
@@ -69,8 +72,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/reports/**")
                     .hasAnyRole("ADMIN", "PROPERTY_MANAGER", "ACCOUNTANT")
 
-                // Meter readings: field staff can record them
+                // Meter readings: field staff can record and review them
                 .requestMatchers(HttpMethod.POST, "/api/v1/meter-readings")
+                    .hasAnyRole("ADMIN", "PROPERTY_MANAGER", "CARETAKER")
+                .requestMatchers(HttpMethod.GET, "/api/v1/meter-readings")
                     .hasAnyRole("ADMIN", "PROPERTY_MANAGER", "CARETAKER")
 
                 // Invoices: read for finance/management, write for admin/accountant

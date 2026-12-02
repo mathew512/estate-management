@@ -7,9 +7,14 @@ import { renderTenants } from './views/tenants.js';
 import { renderLeases } from './views/leases.js';
 import { renderInvoices } from './views/invoices.js';
 import { renderInvoice } from './views/invoice.js';
+import { renderComplaints } from './views/complaints.js';
+import { renderComplaint } from './views/complaint.js';
+import { renderMeterReadings } from './views/meterReadings.js';
 
 export const STAFF = ['ADMIN', 'PROPERTY_MANAGER', 'ACCOUNTANT'];
+const MANAGERS = ['ADMIN', 'PROPERTY_MANAGER'];
 const PROPERTY_VIEWERS = [...STAFF, 'CARETAKER'];
+const FIELD_STAFF = [...MANAGERS, 'CARETAKER'];
 
 // ':id' matches a record id (a UUID) and is passed to the screen as params.id.
 const ID_PATTERN = '([0-9a-fA-F-]{36})';
@@ -26,6 +31,9 @@ export const routes = [
   { path: '/leases', title: 'Leases', roles: STAFF, render: renderLeases },
   { path: '/invoices', title: 'Invoices', roles: STAFF, render: renderInvoices },
   { path: '/invoices/:id', title: 'Invoice', roles: STAFF, hidden: true, render: renderInvoice },
+  { path: '/complaints', title: 'Complaints', roles: MANAGERS, render: renderComplaints },
+  { path: '/complaints/:id', title: 'Complaint', roles: FIELD_STAFF, hidden: true, render: renderComplaint },
+  { path: '/meter-readings', title: 'Meter readings', roles: FIELD_STAFF, render: renderMeterReadings },
 ].map(r => ({ ...r, regex: new RegExp('^' + r.path.replace(':id', ID_PATTERN) + '$') }));
 
 export function homeFor(role) {

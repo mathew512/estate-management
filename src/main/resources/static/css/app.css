@@ -71,3 +71,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #9fd2c3; border-c
 .month-picker { display: flex; gap: .4rem; }
 .month-picker select { min-width: 0; }
 .back { margin: 0 0 .75rem; }
+
+.badge-urgent { background: #fbe0de; color: var(--danger); }
+.badge-high { background: #fdf0d2; color: #8a5a00; }
+.prewrap { white-space: pre-wrap; margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }

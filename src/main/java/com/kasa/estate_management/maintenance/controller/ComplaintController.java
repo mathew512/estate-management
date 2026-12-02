@@ -5,8 +5,10 @@ import com.kasa.estate_management.maintenance.dto.ComplaintDtos.AssignComplaintR
 import com.kasa.estate_management.maintenance.dto.ComplaintDtos.ComplaintResponse;
 import com.kasa.estate_management.maintenance.dto.ComplaintDtos.CreateComplaintRequest;
 import com.kasa.estate_management.maintenance.dto.ComplaintDtos.UpdateComplaintStatusRequest;
+import com.kasa.estate_management.maintenance.dto.ComplaintViews.ComplaintView;
 import com.kasa.estate_management.maintenance.model.Complaint;
 import com.kasa.estate_management.maintenance.model.ComplaintStatus;
+import com.kasa.estate_management.maintenance.service.ComplaintQueryService;
 import com.kasa.estate_management.maintenance.service.ComplaintService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -22,9 +24,11 @@ import java.util.UUID;
 public class ComplaintController {
 
     private final ComplaintService complaintService;
+    private final ComplaintQueryService queries;
 
-    public ComplaintController(ComplaintService complaintService) {
+    public ComplaintController(ComplaintService complaintService, ComplaintQueryService queries) {
         this.complaintService = complaintService;
+        this.queries = queries;
     }
 
     @PostMapping
@@ -36,31 +40,28 @@ public class ComplaintController {
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(complaint));
     }
 
-    /** Filters: ?unitId= takes precedence over ?status=; with neither, returns everything. */
+    /**
+     * All filters are optional: ?open=true (pending or in progress), ?status=, ?unitId=,
+     * and ?q= (part of a tenant, unit, property or title).
+     */
     @GetMapping
-    public List<ComplaintResponse> list(
+    public List<ComplaintView> list(
         @RequestParam(name = "status", required = false) ComplaintStatus status,
+        @RequestParam(name = "open", required = false, defaultValue = "false") boolean open,
+        @RequestParam(name = "q", required = false) String q,
         @RequestParam(name = "unitId", required = false) UUID unitId
     ) {
-        List<Complaint> complaints;
-        if (unitId != null) {
-            complaints = complaintService.getByUnit(unitId);
-        } else if (status != null) {
-            complaints = complaintService.getByStatus(status);
-        } else {
-            complaints = complaintService.getAll();
-        }
-        return complaints.stream().map(this::toResponse).toList();
+        return queries.search(status, open, q, unitId, null);
     }
 
     @GetMapping("/mine")
-    public List<ComplaintResponse> mine(@AuthenticationPrincipal User currentUser) {
-        return complaintService.getByAssignee(currentUser.getId()).stream().map(this::toResponse).toList();
+    public List<ComplaintView> mine(@AuthenticationPrincipal User currentUser) {
+        return queries.search(null, false, null, null, currentUser.getId());
     }
 
     @GetMapping("/{id}")
-    public ComplaintResponse getById(@PathVariable("id") UUID id) {
-        return toResponse(complaintService.getById(id));
+    public ComplaintView getById(@PathVariable("id") UUID id) {
+        return queries.get(id);
     }
 
     @PatchMapping("/{id}/assign")
