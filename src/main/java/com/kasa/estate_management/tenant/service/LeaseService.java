@@ -39,6 +39,9 @@ public class LeaseService {
 
         Tenant tenant = tenantService.getById(tenantId);
 
+        if (unit.getStatus() == UnitStatus.MAINTENANCE) {
+            throw new IllegalArgumentException("This unit is under maintenance and cannot be leased");
+        }
         if (leaseRepository.findByUnitIdAndStatus(unitId, LeaseStatus.ACTIVE).isPresent()) {
             throw new IllegalArgumentException("This unit already has an active lease");
         }

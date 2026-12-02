@@ -61,3 +61,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #9fd2c3; border-c
 
 .container a { color: var(--brand); }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; max-width: 760px; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: .5rem; }
+.toolbar .field { margin-bottom: 0; }
+.toolbar input, .toolbar select { min-width: 220px; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }

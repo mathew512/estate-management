@@ -96,3 +96,9 @@ export function statusLine() {
     clear() { el.className = 'status-line'; el.textContent = ''; },
   };
 }
+
+/** Today's date as yyyy-mm-dd in the browser's own time zone, for date inputs. */
+export function today() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}

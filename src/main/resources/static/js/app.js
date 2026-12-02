@@ -1,26 +1,6 @@
 import { api, session, ApiError, ME } from './api.js';
 import { h, badge, loading, errorBox, field } from './ui.js';
-import { renderDashboard } from './views/dashboard.js';
-import { renderCaretaker } from './views/caretaker.js';
-import { renderTenantHome } from './views/tenant.js';
-import { renderProperties } from './views/properties.js';
-import { renderProperty } from './views/property.js';
-
-const STAFF = ['ADMIN', 'PROPERTY_MANAGER', 'ACCOUNTANT'];
-const PROPERTY_VIEWERS = ['ADMIN', 'PROPERTY_MANAGER', 'ACCOUNTANT', 'CARETAKER'];
-
-// ':id' matches a record id (a UUID) and is passed to the screen as params.id.
-const ID_PATTERN = '([0-9a-fA-F-]{36})';
-
-// Add a screen here and it appears in the menu of every role listed for it.
-// A screen marked hidden is reached by a link, not from the menu.
-const routes = [
-  { path: '/dashboard', title: 'Dashboard', roles: STAFF, render: renderDashboard },
-  { path: '/my-work', title: 'My work', roles: ['CARETAKER'], render: renderCaretaker },
-  { path: '/my-home', title: 'My home', roles: ['TENANT'], render: renderTenantHome },
-  { path: '/properties', title: 'Properties', roles: PROPERTY_VIEWERS, render: renderProperties },
-  { path: '/properties/:id', title: 'Property', roles: PROPERTY_VIEWERS, hidden: true, render: renderProperty },
-].map(r => ({ ...r, regex: new RegExp('^' + r.path.replace(':id', ID_PATTERN) + '$') }));
+import { routes, homeFor } from './routes.js';
 
 const root = document.getElementById('app');
 let routeRun = 0;
@@ -33,11 +13,6 @@ function matchRoute(path) {
     if (match) return { def: r, params: { id: match[1] } };
   }
   return null;
-}
-
-function homeFor(role) {
-  if (STAFF.includes(role)) return '/dashboard';
-  return role === 'CARETAKER' ? '/my-work' : '/my-home';
 }
 
 function go(path) {
