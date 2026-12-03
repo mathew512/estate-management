@@ -134,3 +134,34 @@ export function monthPicker(options) {
     },
   };
 }
+
+export function dateTime(value) {
+  if (!value) return '-';
+  const d = new Date(value);
+  return isNaN(d.getTime())
+    ? String(value)
+    : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function csvCell(value) {
+  if (value === null || value === undefined) return '';
+  let text = String(value);
+  // A spreadsheet runs text starting with = + - or @ as a formula, so such text is prefixed with a
+  // quote. A plain phone number such as +254722000111 is left alone.
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text) && !/^\+[0-9]+$/.test(text)) {
+    text = "'" + text;
+  }
+  return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+
+/** Downloads rows (an array of arrays, header first) as a CSV file that opens correctly in Excel. */
+export function downloadCsv(filename, rows) {
+  const csv = rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = h('a', { href: url, download: filename });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
