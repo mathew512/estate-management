@@ -1,5 +1,6 @@
 package com.kasa.estate_management.auth.service;
 
+import com.kasa.estate_management.auth.model.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -24,13 +25,15 @@ public class JwtService {
         this.expirationMs = expirationMs;
     }
 
-    public String generateToken(String email, String role) {
+    /** The token carries the account's current token version, so a later change can cancel it. */
+    public String generateToken(User user) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
 
         return Jwts.builder()
-            .subject(email)
-            .claim("role", role)
+            .subject(user.getEmail())
+            .claim("role", user.getRole().name())
+            .claim("ver", user.getTokenVersion())
             .issuedAt(now)
             .expiration(expiry)
             .signWith(signingKey)
@@ -43,6 +46,12 @@ public class JwtService {
 
     public String extractRole(String token) {
         return extractClaim(token, claims -> claims.get("role", String.class));
+    }
+
+    /** Tokens issued before versions existed have none, which counts as version 0. */
+    public int extractVersion(String token) {
+        Integer version = extractClaim(token, claims -> claims.get("ver", Integer.class));
+        return version == null ? 0 : version;
     }
 
     public boolean isTokenValid(String token, String expectedEmail) {

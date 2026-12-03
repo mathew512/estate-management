@@ -44,6 +44,9 @@ public class SecurityConfig {
                 // Any logged-in user may ask who they are
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
 
+                // Changing your own password: any logged-in user
+                .requestMatchers("/api/v1/account/**").authenticated()
+
                 // Safaricom calls this without a JWT; the secret in the URL protects it
                 .requestMatchers(HttpMethod.POST, "/api/v1/payments/mpesa/callback/**").permitAll()
 

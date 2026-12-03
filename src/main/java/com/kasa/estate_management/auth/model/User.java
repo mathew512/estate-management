@@ -38,6 +38,11 @@ public class User {
     @Builder.Default
     private boolean active = true;
 
+    /** Raised whenever existing logins must stop working: a password change, a deactivation, a reactivation. */
+    @Column(name = "token_version", nullable = false)
+    @Builder.Default
+    private int tokenVersion = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

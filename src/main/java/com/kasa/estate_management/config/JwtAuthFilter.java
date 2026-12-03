@@ -7,7 +7,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,11 +30,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(
-        @NonNull HttpServletRequest request,
-        @NonNull HttpServletResponse response,
-        @NonNull FilterChain filterChain
-    ) throws ServletException, IOException {
+    protected void doFilterInternal(HttpServletRequest request,
+                                    HttpServletResponse response,
+                                    FilterChain filterChain) throws ServletException, IOException {
 
         String authHeader = request.getHeader("Authorization");
 
@@ -50,27 +47,26 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             String email = jwtService.extractEmail(token);
 
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                Optional<User> userOpt = userRepository.findByEmail(email);
+                Optional<User> found = userRepository.findByEmail(email);
 
-                if (userOpt.isPresent() && jwtService.isTokenValid(token, email)) {
-                    User user = userOpt.get();
+                if (found.isPresent() && jwtService.isTokenValid(token, email)) {
+                    User user = found.get();
 
-                    var authorities = List.of(
-                        new SimpleGrantedAuthority("ROLE_" + user.getRole().name())
-                    );
+                    // A deactivated account, or a login from before the last password change or
+                    // deactivation, no longer works, even though the token itself has not expired.
+                    boolean stillGood = user.isActive()
+                        && jwtService.extractVersion(token) == user.getTokenVersion();
 
-                    var authToken = new UsernamePasswordAuthenticationToken(
-                        user, null, authorities
-                    );
-                    authToken.setDetails(
-                        new WebAuthenticationDetailsSource().buildDetails(request)
-                    );
-
-                    SecurityContextHolder.getContext().setAuthentication(authToken);
+                    if (stillGood) {
+                        var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
+                        var authentication = new UsernamePasswordAuthenticationToken(user, null, authorities);
+                        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                    }
                 }
             }
         } catch (Exception e) {
-            // Invalid/expired/malformed token — leave unauthenticated, let Security handle the 401/403
+            // Invalid, expired or malformed token: stay unauthenticated and let the security rules answer.
         }
 
         filterChain.doFilter(request, response);

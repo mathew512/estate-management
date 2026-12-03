@@ -139,6 +139,7 @@ public class PasswordResetService {
         }
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
 
         List<PasswordResetCode> open = codeRepository.findByUserIdAndUsedAtIsNull(user.getId());

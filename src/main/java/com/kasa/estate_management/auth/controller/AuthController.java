@@ -53,7 +53,7 @@ public class AuthController {
         User user = userService.authenticate(request.email(), request.password());
         rateLimitService.afterLoginSuccess(ip, request.email());
 
-        String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
+        String token = jwtService.generateToken(user);
         return ResponseEntity.ok(new LoginResponse(token, "Bearer", toUserResponse(user)));
     }
 
