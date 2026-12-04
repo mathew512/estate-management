@@ -24,6 +24,11 @@ public class Property {
     @Column(nullable = false)
     private String location;
 
+    /** Whether the vacant units of this property appear on the public website. Off unless a manager switches it on. */
+    @Column(name = "public_listing", nullable = false)
+    @Builder.Default
+    private boolean publicListing = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

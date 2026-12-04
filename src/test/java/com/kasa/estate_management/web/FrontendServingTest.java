@@ -5,18 +5,29 @@ import com.kasa.estate_management.support.ApiTestSupport;
 import com.kasa.estate_management.support.TestApi.Response;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class FrontendServingTest extends ApiTestSupport {
 
     @Test
-    void theWebAppIsServedWithoutLoggingIn() {
-        Response page = api().send("GET", "/", null, null);
-        assertThat(page.status()).isEqualTo(200);
-        assertThat(page.body()).contains("<div id=\"app\">");
+    void thePublicSiteAndTheStaffAppAreServedWithoutLoggingIn() {
+        Response home = api().send("GET", "/", null, null);
+        assertThat(home.status()).isEqualTo(200);
+        assertThat(home.body()).contains("id=\"home-page\"");
 
-        assertThat(api().send("GET", "/js/app.js", null, null).status()).isEqualTo(200);
-        assertThat(api().send("GET", "/css/app.css", null, null).status()).isEqualTo(200);
+        for (String path : List.of("/units.html", "/contact.html", "/privacy.html", "/robots.txt",
+            "/site/css/site.css", "/site/js/units.js", "/site/js/contact.js")) {
+            assertThat(api().send("GET", path, null, null).status()).as(path).isEqualTo(200);
+        }
+
+        Response app = api().send("GET", "/app/", null, null);
+        assertThat(app.status()).isEqualTo(200);
+        assertThat(app.body()).contains("<div id=\"app\">");
+        assertThat(api().send("GET", "/app", null, null).status()).isEqualTo(200);
+        assertThat(api().send("GET", "/app/js/app.js", null, null).status()).isEqualTo(200);
+        assertThat(api().send("GET", "/app/css/app.css", null, null).status()).isEqualTo(200);
     }
 
     @Test
@@ -42,8 +53,10 @@ class FrontendServingTest extends ApiTestSupport {
     }
 
     @Test
-    void pathsThatAreNotPartOfTheAppStayClosed() {
+    void pathsThatAreNotPartOfTheSiteStayClosed() {
         assertThat(api().send("GET", "/nothing-here", null, null).status()).isEqualTo(403);
         assertThat(api().send("GET", "/api/v1/properties", null, null).status()).isEqualTo(403);
+        // The staff app's files used to live at the root; that path is no longer served.
+        assertThat(api().send("GET", "/js/app.js", null, null).status()).isEqualTo(403);
     }
 }

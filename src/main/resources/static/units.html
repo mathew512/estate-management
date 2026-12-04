@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'">
+  <title>Available homes - Kasa Estate</title>
+  <meta name="description" content="Homes available to rent now from Kasa Estate in Nairobi.">
+  <link rel="stylesheet" href="/site/css/site.css">
+</head>
+<body id="units-page">
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="logo" href="/">Kasa Estate</a>
+    <nav class="menu" aria-label="Main">
+      <a href="/units.html">Available homes</a>
+      <a href="/contact.html">Contact</a>
+      <a class="login" href="/app/">Log in</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Available homes</h1>
+  <p class="lead">Homes you can rent right now. Rents are monthly.</p>
+
+  <div class="filters">
+    <label class="field"><span>Property</span>
+      <select id="property"><option value="">All properties</option></select>
+    </label>
+    <label class="field"><span>Rent up to</span>
+      <select id="max-rent">
+        <option value="0">Any amount</option>
+        <option value="15000">KSh 15,000</option>
+        <option value="25000">KSh 25,000</option>
+        <option value="40000">KSh 40,000</option>
+        <option value="60000">KSh 60,000</option>
+      </select>
+    </label>
+  </div>
+
+  <p id="count" class="lead" role="status"></p>
+  <div id="results" class="grid"><p class="lead">Loading...</p></div>
+  <noscript><p class="notice">This page needs JavaScript to show the available homes. Please <a href="/contact.html">contact us</a> instead.</p></noscript>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p><strong>Kasa Estate</strong> - property management in Nairobi</p>
+    <p>Phone: <span class="todo">REPLACE: phone number</span> &middot; Email: <span class="todo">REPLACE: email address</span></p>
+    <p>Office: <span class="todo">REPLACE: office address</span></p>
+    <p><a href="/privacy.html">Privacy notice</a> &middot; <a href="/app/">Log in</a></p>
+  </div>
+</footer>
+<script type="module" src="/site/js/units.js"></script>
+</body>
+</html>

@@ -2,6 +2,7 @@ package com.kasa.estate_management.property.controller;
 
 import com.kasa.estate_management.property.dto.PropertyDtos.CreatePropertyRequest;
 import com.kasa.estate_management.property.dto.PropertyDtos.PropertyResponse;
+import com.kasa.estate_management.property.dto.PropertyDtos.SetListingRequest;
 import com.kasa.estate_management.property.model.Property;
 import com.kasa.estate_management.property.service.PropertyService;
 import jakarta.validation.Valid;
@@ -29,7 +30,7 @@ public class PropertyController {
     }
 
     @GetMapping("/{id}")
-    public PropertyResponse getById(@PathVariable UUID id) {
+    public PropertyResponse getById(@PathVariable("id") UUID id) {
         return toResponse(propertyService.getById(id));
     }
 
@@ -38,11 +39,19 @@ public class PropertyController {
         return propertyService.getAll().stream().map(this::toResponse).toList();
     }
 
+    /** Switches the public website listing of this property's vacant units on or off. */
+    @PatchMapping("/{id}/listing")
+    public PropertyResponse setListing(@PathVariable("id") UUID id,
+                                       @Valid @RequestBody SetListingRequest request) {
+        return toResponse(propertyService.setPublicListing(id, request.publicListing()));
+    }
+
     private PropertyResponse toResponse(Property property) {
         return new PropertyResponse(
             property.getId(),
             property.getName(),
             property.getLocation(),
+            property.isPublicListing(),
             property.getCreatedAt()
         );
     }

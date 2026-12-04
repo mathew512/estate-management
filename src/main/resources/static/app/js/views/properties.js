@@ -28,7 +28,12 @@ export async function renderProperties(el, user) {
         { label: 'Vacant', align: 'right', render: p => num(p, 'vacant') },
         { label: 'Occupancy', align: 'right', render: p => percent(counts.has(p.id) ? counts.get(p.id).occupancyRate : null) });
     }
-    columns.push({ label: 'Added', render: p => date(p.createdAt) });
+    columns.push(
+      {
+        label: 'Website',
+        render: p => h('span', { class: 'badge' + (p.publicListing ? ' badge-success' : ''), text: p.publicListing ? 'listed' : 'not listed' }),
+      },
+      { label: 'Added', render: p => date(p.createdAt) });
 
     listBox.replaceChildren(table(columns, properties, 'No properties yet.'));
   }

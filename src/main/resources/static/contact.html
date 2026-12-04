@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'">
+  <title>Contact us - Kasa Estate</title>
+  <meta name="description" content="Contact Kasa Estate about a home to rent, or about having your property managed.">
+  <link rel="stylesheet" href="/site/css/site.css">
+</head>
+<body id="contact-page">
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="logo" href="/">Kasa Estate</a>
+    <nav class="menu" aria-label="Main">
+      <a href="/units.html">Available homes</a>
+      <a href="/contact.html">Contact</a>
+      <a class="login" href="/app/">Log in</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap narrow">
+  <h1>Contact us</h1>
+  <p class="lead">Tell us what you need and we will call you back.</p>
+  <p id="unit-note" class="notice" hidden></p>
+
+  <form id="enquiry-form">
+    <fieldset class="choices">
+      <legend>I am</legend>
+      <label><input type="radio" name="kind" value="RENT" checked> looking for a home</label>
+      <label><input type="radio" name="kind" value="MANAGEMENT"> a landlord who wants my property managed</label>
+      <label><input type="radio" name="kind" value="OTHER"> something else</label>
+    </fieldset>
+
+    <label class="field"><span>Your name</span><input id="full-name" type="text" maxlength="100" autocomplete="name" required></label>
+    <label class="field"><span>Phone number</span><input id="phone" type="tel" maxlength="20" autocomplete="tel" required></label>
+    <label class="field"><span>Email (optional)</span><input id="email" type="email" maxlength="150" autocomplete="email"></label>
+    <label class="field"><span>Message</span><textarea id="message" rows="5" maxlength="2000" required></textarea></label>
+
+    <div class="hp" aria-hidden="true">
+      <label>Leave this empty <input id="website" type="text" tabindex="-1" autocomplete="off"></label>
+    </div>
+
+    <label class="check">
+      <input id="consent" type="checkbox" required>
+      <span>I agree that Kasa Estate may use these details to reply to me, as described in the <a href="/privacy.html">privacy notice</a>.</span>
+    </label>
+
+    <p id="form-status" class="notice" role="status" hidden></p>
+    <button class="btn btn-primary" type="submit">Send message</button>
+  </form>
+
+  <p id="thanks" class="notice ok" role="status" hidden></p>
+  <noscript><p class="notice">This form needs JavaScript. Please call or email us instead.</p></noscript>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p><strong>Kasa Estate</strong> - property management in Nairobi</p>
+    <p>Phone: <span class="todo">REPLACE: phone number</span> &middot; Email: <span class="todo">REPLACE: email address</span></p>
+    <p>Office: <span class="todo">REPLACE: office address</span></p>
+    <p><a href="/privacy.html">Privacy notice</a> &middot; <a href="/app/">Log in</a></p>
+  </div>
+</footer>
+<script type="module" src="/site/js/contact.js"></script>
+</body>
+</html>

@@ -38,8 +38,15 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/password-reset/**").permitAll()
 
-                // The web app itself (HTML, CSS and JavaScript contain no data, the API does)
-                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.ico", "/css/**", "/js/**").permitAll()
+                // The public website and the staff app's own files (HTML, CSS and JavaScript hold no data, the API does)
+                .requestMatchers(HttpMethod.GET,
+                    "/", "/index.html", "/units.html", "/contact.html", "/privacy.html", "/robots.txt",
+                    "/favicon.ico", "/site/**",
+                    "/app", "/app/", "/app/index.html", "/app/css/**", "/app/js/**").permitAll()
+
+                // What the public website may call, listed one by one
+                .requestMatchers(HttpMethod.GET, "/api/v1/public/vacant-units").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/public/enquiries").permitAll()
 
                 // Any logged-in user may ask who they are
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()

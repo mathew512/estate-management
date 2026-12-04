@@ -34,6 +34,22 @@ public class PropertyService {
         return saved;
     }
 
+    @Transactional
+    public Property setPublicListing(UUID id, boolean listed) {
+        Property property = getById(id);
+        if (property.isPublicListing() == listed) {
+            return property;
+        }
+
+        property.setPublicListing(listed);
+        Property saved = propertyRepository.save(property);
+
+        auditService.record(AuditAction.PROPERTY_LISTING_CHANGED, "PROPERTY", saved.getId(),
+            (listed ? "Started showing" : "Stopped showing") + " the vacant units of \""
+                + saved.getName() + "\" on the public website");
+        return saved;
+    }
+
     public Property getById(UUID id) {
         return propertyRepository.findById(id)
             .orElseThrow(() -> new IllegalArgumentException("Property not found: " + id));

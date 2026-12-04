@@ -79,3 +79,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #9fd2c3; border-c
 
 .badge-sent { background: #dcf3e4; color: var(--ok); }
 .wrap-text { display: inline-block; white-space: normal; min-width: 260px; max-width: 520px; }
+
+.check { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+.check input { width: auto; }

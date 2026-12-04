@@ -4,12 +4,86 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'">
-  <title>Kasa Estate</title>
-  <link rel="stylesheet" href="/css/app.css">
+  <title>Kasa Estate - property management in Nairobi</title>
+  <meta name="description" content="Kasa Estate manages rental homes and apartments in Nairobi: rent collected by M-Pesa, repairs followed up, and tenants kept informed.">
+  <link rel="stylesheet" href="/site/css/site.css">
 </head>
-<body>
-  <div id="app"></div>
-  <noscript>This application needs JavaScript to run.</noscript>
-  <script type="module" src="/js/app.js"></script>
+<body id="home-page">
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="logo" href="/">Kasa Estate</a>
+    <nav class="menu" aria-label="Main">
+      <a href="/units.html">Available homes</a>
+      <a href="/contact.html">Contact</a>
+      <a class="login" href="/app/">Log in</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <h1>Homes in Nairobi, managed properly.</h1>
+      <p>We manage rental property for landlords and look after tenants day to day: rent collected through M-Pesa, repairs followed up, and everyone kept informed.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/units.html">See available homes</a>
+        <a class="btn" href="/contact.html?kind=MANAGEMENT">I own property</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap">
+      <h2>What we take care of</h2>
+      <div class="grid">
+        <div class="tile"><h3>Rent collection</h3><p>Tenants get an invoice each month and pay through M-Pesa. Every payment is recorded against the invoice, and late payments are followed up.</p></div>
+        <div class="tile"><h3>Repairs</h3><p>Tenants report problems online. Each request goes to a caretaker and is tracked until it is fixed, with the tenant told by SMS along the way.</p></div>
+        <div class="tile"><h3>Tenants and leases</h3><p>Leases, deposits and meter readings are kept in one place, so utility bills are based on real readings.</p></div>
+        <div class="tile"><h3>Clear records</h3><p>Changes to rent, payments and accounts are logged, so there is always a record when something needs checking.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block alt">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <div class="grid">
+        <div>
+          <h3>For landlords</h3>
+          <ol class="steps">
+            <li><strong>Talk to us</strong>Tell us about your property and what you need.</li>
+            <li><strong>We set it up</strong>Your units, tenants and leases are put on our system.</li>
+            <li><strong>We run it</strong>We collect rent, handle repairs and keep you informed.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>For tenants</h3>
+          <ol class="steps">
+            <li><strong>Find a home</strong>Browse the homes that are available now.</li>
+            <li><strong>Move in</strong>Sign your lease and get your online login.</li>
+            <li><strong>Pay and report</strong>Pay rent by M-Pesa and report repairs online.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap">
+      <h2>Get in touch</h2>
+      <p class="lead">Looking for a home, or want your property managed? Send us a message and we will call you back.</p>
+      <div class="actions"><a class="btn btn-primary" href="/contact.html">Contact us</a></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p><strong>Kasa Estate</strong> - property management in Nairobi</p>
+    <p>Phone: <span class="todo">REPLACE: phone number</span> &middot; Email: <span class="todo">REPLACE: email address</span></p>
+    <p>Office: <span class="todo">REPLACE: office address</span></p>
+    <p><a href="/privacy.html">Privacy notice</a> &middot; <a href="/app/">Log in</a></p>
+  </div>
+</footer>
 </body>
 </html>

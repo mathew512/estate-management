@@ -10,6 +10,45 @@ export async function renderProperty(el, user, params) {
   const summary = h('p', { class: 'muted' });
   const unitsBox = h('div', {});
   const unitStatus = statusLine();
+  const listingBox = h('div', {});
+  const listingStatus = statusLine();
+
+  // ---- the public website switch ----
+  function renderListing(listed) {
+    const parts = [
+      h('p', {},
+        h('span', { class: 'badge' + (listed ? ' badge-success' : ''), text: listed ? 'listed' : 'not listed' }),
+        ' ',
+        listed
+          ? 'The vacant units of this property are shown on the public website.'
+          : 'Nothing about this property is shown on the public website.'),
+      h('p', { class: 'muted', text: 'When listed, a vacant unit appears with its unit number and monthly rent. Occupied units and units under maintenance never appear.' }),
+    ];
+
+    if (canManage) {
+      parts.push(h('button', {
+        class: listed ? 'btn' : 'btn btn-primary',
+        text: listed ? 'Stop listing' : 'List vacant units on the website',
+        onclick: async event => {
+          if (!listed && !window.confirm('Show the vacant units of this property, with their rents, to anyone on the internet?')) return;
+
+          const button = event.currentTarget;
+          button.disabled = true;
+          listingStatus.clear();
+          try {
+            const updated = await api('PATCH', '/api/v1/properties/' + params.id + '/listing', { publicListing: !listed });
+            renderListing(updated.publicListing);
+            listingStatus.ok(updated.publicListing ? 'Vacant units are now on the public website.' : 'No longer shown on the public website.');
+          } catch (err) {
+            listingStatus.fail(err.message);
+            button.disabled = false;
+          }
+        },
+      }));
+    }
+    listingBox.replaceChildren(...parts);
+  }
+  renderListing(property.publicListing);
 
   // The server decides whether a change is allowed; this only avoids offering buttons that cannot work.
   function statusControl(unit) {
@@ -95,6 +134,7 @@ export async function renderProperty(el, user, params) {
     h('h1', { text: property.name }),
     h('p', { class: 'muted', text: property.location }),
     summary,
+    card('Public website', listingStatus.el, listingBox),
     card('Units', unitStatus.el, unitsBox),
     canManage ? card('Add a unit', form) : null);
 }
