@@ -1,10 +1,13 @@
 package com.kasa.estate_management.support;
 
+import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -21,6 +24,8 @@ public final class TestApi {
             return matcher.find() ? matcher.group(1) : null;
         }
     }
+
+    public record BinaryResponse(int status, byte[] body, String contentType, String cacheControl) {}
 
     private final HttpClient client = HttpClient.newBuilder()
         .version(HttpClient.Version.HTTP_1_1)
@@ -49,6 +54,50 @@ public final class TestApi {
             return new Response(response.statusCode(), response.body());
         } catch (Exception e) {
             throw new IllegalStateException("Request failed: " + method + " " + path, e);
+        }
+    }
+
+    /** Downloads a file (a picture) without turning it into text. */
+    public BinaryResponse getBytes(String path, String token) {
+        try {
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                .timeout(Duration.ofSeconds(30))
+                .GET();
+            if (token != null) {
+                builder.header("Authorization", "Bearer " + token);
+            }
+            HttpResponse<byte[]> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
+            return new BinaryResponse(response.statusCode(), response.body(),
+                response.headers().firstValue("Content-Type").orElse(null),
+                response.headers().firstValue("Cache-Control").orElse(null));
+        } catch (Exception e) {
+            throw new IllegalStateException("Request failed: GET " + path, e);
+        }
+    }
+
+    /** Uploads one file as a form field named "file", the way a browser does. */
+    public Response upload(String path, String token, String filename, String contentType, byte[] data) {
+        try {
+            String boundary = "----kasa" + UUID.randomUUID();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            out.writeBytes(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
+            out.writeBytes(("Content-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\n")
+                .getBytes(StandardCharsets.UTF_8));
+            out.writeBytes(("Content-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            out.writeBytes(data);
+            out.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                .timeout(Duration.ofSeconds(60))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray()));
+            if (token != null) {
+                builder.header("Authorization", "Bearer " + token);
+            }
+            HttpResponse<String> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            return new Response(response.statusCode(), response.body());
+        } catch (Exception e) {
+            throw new IllegalStateException("Upload failed: " + path, e);
         }
     }
 

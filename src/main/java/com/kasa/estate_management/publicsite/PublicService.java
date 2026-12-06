@@ -11,11 +11,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class PublicService {
+
+    private record Base(UUID id, String propertyName, String location, String unitNumber, BigDecimal rent,
+                        Integer bedrooms, Integer bathrooms, String description) {}
 
     private final JdbcClient jdbc;
     private final NotificationService notificationService;
@@ -32,20 +40,54 @@ public class PublicService {
     /** Vacant units of properties a manager has chosen to list. Nothing about tenants or internal records. */
     @Transactional(readOnly = true)
     public List<PublicUnit> vacantUnits() {
-        return jdbc.sql("""
-                SELECT u.id, p.name AS property_name, p.location, u.unit_number, u.base_rent
+        List<Base> base = jdbc.sql("""
+                SELECT u.id, p.name AS property_name, p.location, u.unit_number, u.base_rent,
+                       u.bedrooms, u.bathrooms, u.description
                 FROM units u
                 JOIN properties p ON p.id = u.property_id
                 WHERE p.public_listing = TRUE AND u.status = 'VACANT'
                 ORDER BY p.name, u.unit_number
                 LIMIT 200""")
-            .query((rs, rowNum) -> new PublicUnit(
+            .query((rs, rowNum) -> new Base(
                 rs.getObject("id", UUID.class),
                 rs.getString("property_name"),
                 rs.getString("location"),
                 rs.getString("unit_number"),
-                rs.getBigDecimal("base_rent")))
+                rs.getBigDecimal("base_rent"),
+                rs.getObject("bedrooms", Integer.class),
+                rs.getObject("bathrooms", Integer.class),
+                rs.getString("description")))
             .list();
+        if (base.isEmpty()) {
+            return List.of();
+        }
+
+        Map<UUID, List<UUID>> photos = new HashMap<>();
+        jdbc.sql("SELECT unit_id, id FROM unit_photos WHERE unit_id IN (:ids) ORDER BY unit_id, sort_order, created_at")
+            .param("ids", base.stream().map(Base::id).toList())
+            .query(rs -> {
+                photos.computeIfAbsent(rs.getObject("unit_id", UUID.class), k -> new ArrayList<>())
+                    .add(rs.getObject("id", UUID.class));
+            });
+
+        return base.stream()
+            .map(b -> new PublicUnit(b.id(), b.propertyName(), b.location(), b.unitNumber(), b.rent(),
+                b.bedrooms(), b.bathrooms(), b.description(), photos.getOrDefault(b.id(), List.of())))
+            .toList();
+    }
+
+    /** A photo is visible only while its unit is vacant and its property is listed. */
+    @Transactional(readOnly = true)
+    public Optional<byte[]> photo(UUID photoId, boolean thumb) {
+        String column = thumb ? "ph.thumb" : "ph.content"; // fixed text, never taken from the request
+        return jdbc.sql("SELECT " + column + """
+                 FROM unit_photos ph
+                JOIN units u ON u.id = ph.unit_id
+                JOIN properties p ON p.id = u.property_id
+                WHERE ph.id = :id AND u.status = 'VACANT' AND p.public_listing = TRUE""")
+            .param("id", photoId)
+            .query((rs, n) -> rs.getBytes(1))
+            .optional();
     }
 
     /** Stores the enquiry and, if an address is configured, queues an email to the team. */

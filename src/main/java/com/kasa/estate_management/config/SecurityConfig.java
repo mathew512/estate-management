@@ -46,6 +46,7 @@ public class SecurityConfig {
 
                 // What the public website may call, listed one by one
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/vacant-units").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/public/photos/*").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/public/enquiries").permitAll()
 
                 // Any logged-in user may ask who they are

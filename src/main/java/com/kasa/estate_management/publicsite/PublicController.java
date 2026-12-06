@@ -5,15 +5,15 @@ import com.kasa.estate_management.publicsite.PublicDtos.PublicUnit;
 import com.kasa.estate_management.security.RateLimitService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /** Endpoints for the public website. Anyone can call these, so they expose and accept as little as possible. */
 @RestController
@@ -34,6 +34,18 @@ public class PublicController {
     @GetMapping("/vacant-units")
     public List<PublicUnit> vacantUnits() {
         return publicService.vacantUnits();
+    }
+
+    /** A photo of a vacant, listed unit. Anything else is simply "not found". size=thumb is the small version. */
+    @GetMapping("/photos/{id}")
+    public ResponseEntity<byte[]> photo(@PathVariable("id") UUID id,
+                                        @RequestParam(name = "size", required = false, defaultValue = "full") String size) {
+        return publicService.photo(id, "thumb".equals(size))
+            .map(bytes -> ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_JPEG)
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePublic())
+                .body(bytes))
+            .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PostMapping("/enquiries")

@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -83,6 +84,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneric(Exception ex) {
+        // Spring reports a problem with the request itself (wrong content type, a missing parameter, ...)
+        // as an exception that already knows its status. That is the caller's mistake, not a server error.
+        if (ex instanceof ErrorResponse framework && framework.getStatusCode().is4xxClientError()) {
+            HttpStatus status = HttpStatus.resolve(framework.getStatusCode().value());
+            if (status != null) {
+                return ResponseEntity.status(status)
+                    .headers(framework.getHeaders())
+                    .body(body(status, status.getReasonPhrase()));
+            }
+        }
+
         // The client gets a vague message on purpose; the real cause goes to the log.
         log.error("Unhandled error", ex);
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");

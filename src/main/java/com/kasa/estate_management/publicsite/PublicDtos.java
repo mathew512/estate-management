@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 public class PublicDtos {
@@ -18,7 +19,11 @@ public class PublicDtos {
         String propertyName,
         String location,
         String unitNumber,
-        BigDecimal monthlyRent
+        BigDecimal monthlyRent,
+        Integer bedrooms,
+        Integer bathrooms,
+        String description,
+        List<UUID> photoIds
     ) {}
 
     public enum EnquiryKind { RENT, MANAGEMENT, OTHER }
