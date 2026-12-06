@@ -66,3 +66,40 @@ export async function api(method, path, body) {
 
   throw new ApiError(response.status, (data && data.message) || ('Request failed (' + response.status + ')'));
 }
+
+async function rawSend(method, path, body) {
+  const headers = {};
+  if (session.token) headers.Authorization = 'Bearer ' + session.token;
+  try {
+    return await fetch(path, { method, headers, body });
+  } catch (e) {
+    throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
+  }
+}
+
+/** Uploads one file (the form field is called "file") and returns the parsed answer. */
+export async function apiUpload(path, file) {
+  const form = new FormData();
+  form.append('file', file);
+  const response = await rawSend('POST', path, form);
+
+  const text = await response.text();
+  let data = null;
+  if (text) {
+    try { data = JSON.parse(text); } catch (e) { data = null; }
+  }
+  if (response.ok) return data;
+
+  if (response.status === 403 && !data && session.token) {
+    await api('GET', ME); // throws a "session expired" error if the login no longer works
+    throw new ApiError(403, 'You do not have access to this.');
+  }
+  throw new ApiError(response.status, (data && data.message) || ('Upload failed (' + response.status + ')'));
+}
+
+/** Fetches a picture that needs a login and returns a temporary address the page can show. */
+export async function apiImageUrl(path) {
+  const response = await rawSend('GET', path);
+  if (!response.ok) throw new ApiError(response.status, 'The picture could not be loaded');
+  return URL.createObjectURL(await response.blob());
+}

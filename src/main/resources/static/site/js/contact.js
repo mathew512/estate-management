@@ -33,8 +33,21 @@ if (unitParam && UUID.test(unitParam)) {
       const unit = list.find(u => u.id === unitParam);
       if (!unit) return;
       unitId = unit.id;
-      unitNote.textContent = 'You are asking about ' + unit.propertyName + ', unit ' + unit.unitNumber
-        + ' (' + money(unit.monthlyRent) + ' a month).';
+
+      const parts = [];
+      const photos = unit.photoIds || [];
+      if (photos.length > 0) {
+        parts.push(h('img', {
+          class: 'unit-note-img',
+          src: '/api/v1/public/photos/' + encodeURIComponent(photos[0]) + '?size=thumb',
+          alt: '',
+        }));
+      }
+      parts.push(h('span', {
+        text: 'You are asking about ' + unit.propertyName + ', unit ' + unit.unitNumber
+          + ' (' + money(unit.monthlyRent) + ' a month).',
+      }));
+      unitNote.replaceChildren(...parts);
       unitNote.hidden = false;
       chooseKind('RENT');
     })

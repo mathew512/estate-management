@@ -116,3 +116,15 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #9fd2c3; border-c
 .login-card .muted { text-align: center; }
 .login-card .btn { width: 100%; }
 .login-back { text-align: center; margin: 1rem 0 0; font-size: .9rem; }
+
+/* ---- unit details and photos ---- */
+.unit-editor h3 { font-size: .95rem; margin: 1.1rem 0 .5rem; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .8rem; margin: .6rem 0 1rem; }
+.photo-tile { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.photo-tile img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: #eef2ef; }
+.photo-missing { aspect-ratio: 4 / 3; display: grid; place-items: center; background: #eef2ef; color: var(--muted); font-size: .85rem; }
+.photo-actions { display: flex; gap: .4rem; padding: .5rem; flex-wrap: wrap; align-items: center; }
+.dropzone { display: block; border: 2px dashed #b9c9c0; border-radius: 12px; padding: 1.2rem; text-align: center; background: #fafcfb; cursor: pointer; }
+.dropzone.over { border-color: var(--brand); background: #eef7f3; }
+.dropzone:focus-within { outline: 2px solid #9fd2c3; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
