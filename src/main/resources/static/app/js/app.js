@@ -1,6 +1,6 @@
 import { api, session, ApiError, ME } from './api.js';
 import { h, badge, loading, errorBox, field } from './ui.js';
-import { routes, homeFor } from './routes.js';
+import { routes, homeFor, GROUPS } from './routes.js';
 
 const root = document.getElementById('app');
 let routeRun = 0;
@@ -35,7 +35,6 @@ function renderLogin() {
   const button = h('button', { type: 'submit', class: 'btn btn-primary', text: 'Log in' });
 
   const form = h('form', {
-    class: 'login-card',
     onsubmit: async event => {
       event.preventDefault();
       error.textContent = '';
@@ -53,36 +52,62 @@ function renderLogin() {
       }
     },
   },
-    h('h1', { text: 'Kasa Estate' }),
-    h('p', { class: 'muted', text: 'Sign in to continue' }),
+    h('h1', { text: 'Welcome back' }),
+    h('p', { class: 'muted', text: 'Sign in to your Kasa Estate account.' }),
     field('Email', email),
     field('Password', password),
     error,
     button);
 
   document.title = 'Sign in - Kasa Estate';
-  root.replaceChildren(h('main', { class: 'login-wrap' }, form));
+  root.replaceChildren(
+    h('main', { class: 'login-wrap' },
+      h('div', { class: 'login-card' },
+        h('img', { class: 'login-logo', src: '/site/img/logo.svg', alt: 'Kasa Estate' }),
+        form,
+        h('p', { class: 'login-back' }, h('a', { href: '/', text: '\u2190 Back to the website' })))));
 }
 
-function renderLayout(user, path) {
-  const links = routes
-    .filter(r => !r.hidden && r.roles.includes(user.role))
-    .map(r => h('a', {
-      href: '#' + r.path,
-      class: (path === r.path || path.startsWith(r.path + '/')) ? 'active' : null,
-      text: r.title,
-    }));
+function isActive(routePath, path) {
+  return path === routePath || path.startsWith(routePath + '/');
+}
 
-  const main = h('main', { class: 'container' });
-  root.replaceChildren(
-    h('header', { class: 'topbar' },
-      h('div', { class: 'brand', text: 'Kasa Estate' }),
-      h('nav', { class: 'nav' }, links),
-      h('div', { class: 'who' },
-        h('span', { text: user.email }),
-        badge(user.role),
-        h('button', { class: 'btn btn-link', text: 'Log out', onclick: logout }))),
-    main);
+function renderLayout(user, path, def) {
+  const shell = h('div', { class: 'shell' });
+
+  const groups = [];
+  for (const group of GROUPS) {
+    const items = routes.filter(r => !r.hidden && r.group === group && r.roles.includes(user.role));
+    if (items.length === 0) continue;
+    groups.push(h('div', { class: 'nav-group' },
+      h('div', { class: 'nav-group-label', text: group }),
+      items.map(r => h('a', { href: '#' + r.path, class: isActive(r.path, path) ? 'active' : null, text: r.title }))));
+  }
+
+  const main = h('main', { id: 'main', class: 'page' });
+
+  shell.append(
+    h('aside', { class: 'sidebar' },
+      h('a', { class: 'sidebar-brand', href: '#' + homeFor(user.role) },
+        h('img', { src: '/site/img/logo-light.svg', alt: 'Kasa Estate' })),
+      h('nav', { class: 'nav', 'aria-label': 'Main' }, groups),
+      h('div', { class: 'sidebar-foot' }, h('a', { href: '/', text: 'View public website' }))),
+    h('div', { class: 'scrim', onclick: () => shell.classList.remove('nav-open') }),
+    h('div', { class: 'content-area' },
+      h('header', { class: 'topbar' },
+        h('button', {
+          class: 'menu-toggle', type: 'button', 'aria-label': 'Open menu', text: '\u2630',
+          onclick: () => shell.classList.toggle('nav-open'),
+        }),
+        h('div', { class: 'topbar-title', text: def.title }),
+        h('div', { class: 'who' },
+          h('span', { class: 'who-name', text: user.fullName }),
+          badge(user.role),
+          h('a', { href: '#/account', text: 'Account' }),
+          h('button', { class: 'btn btn-small', type: 'button', text: 'Log out', onclick: logout }))),
+      main));
+
+  root.replaceChildren(shell);
   return main;
 }
 
@@ -117,7 +142,7 @@ async function route() {
 
   const def = found.def;
   document.title = def.title + ' - Kasa Estate';
-  const main = renderLayout(user, path);
+  const main = renderLayout(user, path, def);
   main.append(loading());
 
   const content = h('div', {});

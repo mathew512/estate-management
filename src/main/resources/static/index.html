@@ -6,12 +6,13 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'">
   <title>Kasa Estate - property management in Nairobi</title>
   <meta name="description" content="Kasa Estate manages rental homes and apartments in Nairobi: rent collected by M-Pesa, repairs followed up, and tenants kept informed.">
+  <link rel="icon" type="image/svg+xml" href="/site/img/mark.svg">
   <link rel="stylesheet" href="/site/css/site.css">
 </head>
 <body id="home-page">
 <header class="site-header">
   <div class="wrap bar">
-    <a class="logo" href="/">Kasa Estate</a>
+    <a class="logo" href="/"><img src="/site/img/logo.svg" alt="Kasa Estate"></a>
     <nav class="menu" aria-label="Main">
       <a href="/units.html">Available homes</a>
       <a href="/contact.html">Contact</a>
@@ -21,8 +22,9 @@
 </header>
 
 <main>
-  <section class="hero">
+  <section class="hero hero-photo">
     <div class="wrap">
+      <p class="eyebrow">Property management in Nairobi</p>
       <h1>Homes in Nairobi, managed properly.</h1>
       <p>We manage rental property for landlords and look after tenants day to day: rent collected through M-Pesa, repairs followed up, and everyone kept informed.</p>
       <div class="actions">
@@ -45,33 +47,37 @@
   </section>
 
   <section class="block alt">
-    <div class="wrap">
-      <h2>How it works</h2>
-      <div class="grid">
-        <div>
-          <h3>For landlords</h3>
-          <ol class="steps">
-            <li><strong>Talk to us</strong>Tell us about your property and what you need.</li>
-            <li><strong>We set it up</strong>Your units, tenants and leases are put on our system.</li>
-            <li><strong>We run it</strong>We collect rent, handle repairs and keep you informed.</li>
-          </ol>
-        </div>
-        <div>
-          <h3>For tenants</h3>
-          <ol class="steps">
-            <li><strong>Find a home</strong>Browse the homes that are available now.</li>
-            <li><strong>Move in</strong>Sign your lease and get your online login.</li>
-            <li><strong>Pay and report</strong>Pay rent by M-Pesa and report repairs online.</li>
-          </ol>
-        </div>
+    <div class="wrap split">
+      <img class="split-img" src="/site/img/city.jpg" alt="Apartment and office towers in Nairobi's city centre" width="900" height="1125" loading="lazy">
+      <div>
+        <h2>Own property in Nairobi?</h2>
+        <p class="lead">Leave the day-to-day to us and keep a clear view of what your property earns.</p>
+        <ol class="steps">
+          <li><strong>Talk to us</strong>Tell us about your property and what you need.</li>
+          <li><strong>We set it up</strong>Your units, tenants and leases are put on our system.</li>
+          <li><strong>We run it</strong>We collect rent, handle repairs and keep you informed.</li>
+        </ol>
+        <div class="actions"><a class="btn btn-primary" href="/contact.html?kind=MANAGEMENT">Talk to us about your property</a></div>
       </div>
     </div>
   </section>
 
   <section class="block">
     <div class="wrap">
+      <h2>Looking for a home?</h2>
+      <ol class="steps">
+        <li><strong>Find a home</strong>Browse the homes that are available now.</li>
+        <li><strong>Move in</strong>Sign your lease and get your online login.</li>
+        <li><strong>Pay and report</strong>Pay rent by M-Pesa and report repairs online.</li>
+      </ol>
+      <div class="actions"><a class="btn btn-primary" href="/units.html">See available homes</a></div>
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <div class="wrap">
       <h2>Get in touch</h2>
-      <p class="lead">Looking for a home, or want your property managed? Send us a message and we will call you back.</p>
+      <p>Looking for a home, or want your property managed? Send us a message and we will call you back.</p>
       <div class="actions"><a class="btn btn-primary" href="/contact.html">Contact us</a></div>
     </div>
   </section>
@@ -79,10 +85,12 @@
 
 <footer class="site-footer">
   <div class="wrap">
-    <p><strong>Kasa Estate</strong> - property management in Nairobi</p>
+    <img class="footer-logo" src="/site/img/logo-light.svg" alt="Kasa Estate">
+    <p>Property management in Nairobi</p>
     <p>Phone: <span class="todo">REPLACE: phone number</span> &middot; Email: <span class="todo">REPLACE: email address</span></p>
     <p>Office: <span class="todo">REPLACE: office address</span></p>
     <p><a href="/privacy.html">Privacy notice</a> &middot; <a href="/app/">Log in</a></p>
+    <p class="credit">Photos from Unsplash: Seth Salimo, Joe Calih.</p>
   </div>
 </footer>
 </body>

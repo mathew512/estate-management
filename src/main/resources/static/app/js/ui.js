@@ -165,3 +165,21 @@ export function downloadCsv(filename, rows) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** A progress bar. The width is set through the style object, which the page's security policy allows. */
+export function meter(percentValue) {
+  const known = percentValue !== null && percentValue !== undefined && Number.isFinite(Number(percentValue));
+  const value = known ? Math.max(0, Math.min(100, Number(percentValue))) : 0;
+  const fill = h('div', { class: 'meter-fill' });
+  fill.style.width = value + '%';
+  return h('div', { class: 'meter', role: 'img', 'aria-label': known ? value + ' percent' : 'no data' }, fill);
+}
+
+/** A summary figure. tone is one of ok, brand, warn, info. meterPercent is optional. */
+export function statCard(label, value, note, tone, meterPercent) {
+  return h('div', { class: 'stat' + (tone ? ' stat-' + tone : '') },
+    h('div', { class: 'stat-label', text: label }),
+    h('div', { class: 'stat-value', text: value }),
+    note ? h('div', { class: 'stat-note', text: note }) : null,
+    meterPercent === undefined ? null : meter(meterPercent));
+}

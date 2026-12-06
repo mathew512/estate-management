@@ -23,29 +23,32 @@ const FIELD_STAFF = [...MANAGERS, 'CARETAKER'];
 const ADMIN_ONLY = ['ADMIN'];
 const EVERYONE = [...PROPERTY_VIEWERS, 'TENANT'];
 
+// The order of the headings in the side menu.
+export const GROUPS = ['Overview', 'Property', 'Money', 'Operations', 'Administration'];
+
 // ':id' matches a record id (a UUID) and is passed to the screen as params.id.
 const ID_PATTERN = '([0-9a-fA-F-]{36})';
 
-// Add a screen here and it appears in the menu of every role listed for it.
+// Add a screen here and it appears in the menu, under its group, for every role listed.
 // A screen marked hidden is reached by a link, not from the menu.
 export const routes = [
-  { path: '/dashboard', title: 'Dashboard', roles: STAFF, render: renderDashboard },
-  { path: '/my-work', title: 'My work', roles: ['CARETAKER'], render: renderCaretaker },
-  { path: '/my-home', title: 'My home', roles: ['TENANT'], render: renderTenantHome },
-  { path: '/properties', title: 'Properties', roles: PROPERTY_VIEWERS, render: renderProperties },
+  { path: '/dashboard', title: 'Dashboard', group: 'Overview', roles: STAFF, render: renderDashboard },
+  { path: '/my-work', title: 'My work', group: 'Overview', roles: ['CARETAKER'], render: renderCaretaker },
+  { path: '/my-home', title: 'My home', group: 'Overview', roles: ['TENANT'], render: renderTenantHome },
+  { path: '/properties', title: 'Properties', group: 'Property', roles: PROPERTY_VIEWERS, render: renderProperties },
   { path: '/properties/:id', title: 'Property', roles: PROPERTY_VIEWERS, hidden: true, render: renderProperty },
-  { path: '/tenants', title: 'Tenants', roles: STAFF, render: renderTenants },
-  { path: '/leases', title: 'Leases', roles: STAFF, render: renderLeases },
-  { path: '/invoices', title: 'Invoices', roles: STAFF, render: renderInvoices },
+  { path: '/tenants', title: 'Tenants', group: 'Property', roles: STAFF, render: renderTenants },
+  { path: '/leases', title: 'Leases', group: 'Property', roles: STAFF, render: renderLeases },
+  { path: '/invoices', title: 'Invoices', group: 'Money', roles: STAFF, render: renderInvoices },
   { path: '/invoices/:id', title: 'Invoice', roles: STAFF, hidden: true, render: renderInvoice },
-  { path: '/complaints', title: 'Complaints', roles: MANAGERS, render: renderComplaints },
+  { path: '/reports', title: 'Reports', group: 'Money', roles: STAFF, render: renderReports },
+  { path: '/complaints', title: 'Complaints', group: 'Operations', roles: MANAGERS, render: renderComplaints },
   { path: '/complaints/:id', title: 'Complaint', roles: FIELD_STAFF, hidden: true, render: renderComplaint },
-  { path: '/meter-readings', title: 'Meter readings', roles: FIELD_STAFF, render: renderMeterReadings },
-  { path: '/reports', title: 'Reports', roles: STAFF, render: renderReports },
-  { path: '/audit', title: 'Audit log', roles: ADMIN_ONLY, render: renderAudit },
-  { path: '/notifications', title: 'Notifications', roles: ADMIN_ONLY, render: renderNotifications },
-  { path: '/users', title: 'Users', roles: ADMIN_ONLY, render: renderUsers },
-  { path: '/account', title: 'Account', roles: EVERYONE, render: renderAccount },
+  { path: '/meter-readings', title: 'Meter readings', group: 'Operations', roles: FIELD_STAFF, render: renderMeterReadings },
+  { path: '/users', title: 'Users', group: 'Administration', roles: ADMIN_ONLY, render: renderUsers },
+  { path: '/audit', title: 'Audit log', group: 'Administration', roles: ADMIN_ONLY, render: renderAudit },
+  { path: '/notifications', title: 'Notifications', group: 'Administration', roles: ADMIN_ONLY, render: renderNotifications },
+  { path: '/account', title: 'Account', roles: EVERYONE, hidden: true, render: renderAccount },
 ].map(r => ({ ...r, regex: new RegExp('^' + r.path.replace(':id', ID_PATTERN) + '$') }));
 
 export function homeFor(role) {

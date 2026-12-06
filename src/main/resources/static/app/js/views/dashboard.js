@@ -1,23 +1,39 @@
 import { api } from '../api.js';
-import { h, card, stat, table, money, percent, date, monthLabel } from '../ui.js';
+import { h, card, statCard, table, money, percent, date, monthLabel } from '../ui.js';
 
-export async function renderDashboard(el) {
+const QUICK = {
+  ADMIN: [['Add a tenant', '#/tenants'], ['New lease', '#/leases'], ['Log a complaint', '#/complaints'], ['Record a payment', '#/invoices']],
+  PROPERTY_MANAGER: [['Add a tenant', '#/tenants'], ['New lease', '#/leases'], ['Log a complaint', '#/complaints']],
+  ACCOUNTANT: [['Record a payment', '#/invoices'], ['See reports', '#/reports']],
+};
+
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  return hour < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+export async function renderDashboard(el, user) {
   const [summary, arrears] = await Promise.all([
     api('GET', '/api/v1/reports/summary'),
     api('GET', '/api/v1/reports/arrears'),
   ]);
+  const first = (user.fullName || '').split(' ')[0];
 
   el.append(
-    h('h1', { text: 'Dashboard' }),
-    h('p', { class: 'muted', text: 'Figures as of ' + date(summary.asOf) }),
+    h('div', { class: 'page-head' },
+      h('h1', { text: greeting() + (first ? ', ' + first : '') }),
+      h('p', { class: 'muted', text: 'Figures as of ' + date(summary.asOf) })),
+    h('div', { class: 'quick' },
+      (QUICK[user.role] || []).map(([label, href]) => h('a', { class: 'btn', href, text: label }))),
     h('div', { class: 'stats' },
-      stat('Occupancy', percent(summary.occupancyRate),
-        summary.occupiedUnits + ' of ' + summary.totalUnits + ' units occupied'),
-      stat('Invoiced in ' + monthLabel(summary.month), money(summary.invoiced),
-        'Collected ' + money(summary.collected) + ' (' + percent(summary.collectionRate) + ')'),
-      stat('Overdue invoices', String(summary.overdueInvoices),
-        money(summary.totalArrears) + ' outstanding'),
-      stat('Open complaints', String(summary.openComplaints), 'Pending or in progress')),
+      statCard('Occupancy', percent(summary.occupancyRate),
+        summary.occupiedUnits + ' of ' + summary.totalUnits + ' units occupied', 'ok', summary.occupancyRate),
+      statCard('Invoiced in ' + monthLabel(summary.month), money(summary.invoiced),
+        'Collected ' + money(summary.collected) + ' (' + percent(summary.collectionRate) + ')', 'brand', summary.collectionRate),
+      statCard('Overdue invoices', String(summary.overdueInvoices),
+        money(summary.totalArrears) + ' outstanding', summary.overdueInvoices > 0 ? 'warn' : 'ok'),
+      statCard('Open complaints', String(summary.openComplaints), 'Pending or in progress', 'info')),
     card('Overdue invoices', table([
       { label: 'Tenant', render: r => h('a', { href: '#/invoices/' + r.invoiceId, text: r.tenantName }) },
       { label: 'Unit', render: r => r.propertyName + ' / ' + r.unitNumber },

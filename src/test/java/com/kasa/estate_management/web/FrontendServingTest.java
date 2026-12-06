@@ -18,7 +18,9 @@ class FrontendServingTest extends ApiTestSupport {
         assertThat(home.body()).contains("id=\"home-page\"");
 
         for (String path : List.of("/units.html", "/contact.html", "/privacy.html", "/robots.txt",
-            "/site/css/site.css", "/site/js/units.js", "/site/js/contact.js")) {
+            "/site/css/site.css", "/site/js/units.js", "/site/js/contact.js",
+            "/site/img/logo.svg", "/site/img/logo-light.svg", "/site/img/mark.svg", "/site/img/hero.svg",
+            "/site/img/hero.jpg", "/site/img/hero-small.jpg", "/site/img/city.jpg", "/site/img/banner.jpg")) {
             assertThat(api().send("GET", path, null, null).status()).as(path).isEqualTo(200);
         }
 
