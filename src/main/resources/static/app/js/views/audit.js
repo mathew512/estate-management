@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { h, card, table, badge, field, statusLine, dateTime } from '../ui.js';
+import { h, card, table, badge, field, statusLine, createPager, dateTime } from '../ui.js';
 
 const UUID = /^[0-9a-fA-F-]{36}$/;
 // Only records that have a screen of their own get a link.
@@ -27,12 +27,14 @@ export async function renderAudit(el) {
   const record = h('input', { type: 'text', placeholder: 'Paste a record id', maxlength: 64 });
   const from = h('input', { type: 'date' });
   const to = h('input', { type: 'date' });
-  const limit = h('select', {}, ['100', '250', '500'].map(v => h('option', { value: v, text: v + ' entries' })));
+  const size = h('select', {}, ['50', '100', '250'].map(v => h('option', { value: v, text: v + ' per page' })));
+  size.value = '100';
   const listStatus = statusLine();
   const count = h('p', { class: 'totals' });
   const listBox = h('div', {});
   let seq = 0;
   let timer = null;
+  const pager = createPager(100, () => refresh());
 
   async function load() {
     const run = ++seq;
@@ -43,13 +45,15 @@ export async function renderAudit(el) {
     if (record.value.trim()) params.set('entityId', record.value.trim());
     if (from.value) params.set('from', from.value);
     if (to.value) params.set('to', to.value);
-    params.set('limit', limit.value);
+    params.set('limit', String(pager.size));
+    params.set('offset', String(pager.offset));
 
     const entries = await api('GET', '/api/v1/audit?' + params.toString());
     if (run !== seq) return;
 
-    count.textContent = entries.length + ' entr' + (entries.length === 1 ? 'y' : 'ies') + ', newest first'
-      + (entries.length >= Number(limit.value) ? ' (there may be more; narrow the filters or raise the limit)' : '');
+    const total = entries.total === undefined ? entries.length : entries.total;
+    pager.update(total, entries.length);
+    count.textContent = total + ' entr' + (total === 1 ? 'y' : 'ies') + ', newest first';
 
     listBox.replaceChildren(table([
       { label: 'When', render: e => dateTime(e.occurredAt) },
@@ -64,10 +68,12 @@ export async function renderAudit(el) {
   }
 
   const refresh = () => load().catch(err => listStatus.fail(err.message));
-  [action, type, from, to, limit].forEach(control => control.addEventListener('change', refresh));
+  const filtersChanged = () => { pager.reset(); refresh(); };
+  [action, type, from, to].forEach(control => control.addEventListener('change', filtersChanged));
+  size.addEventListener('change', () => { pager.setSize(Number(size.value)); refresh(); });
   record.addEventListener('input', () => {
     clearTimeout(timer);
-    timer = setTimeout(refresh, 400);
+    timer = setTimeout(filtersChanged, 400);
   });
   await load();
 
@@ -77,6 +83,6 @@ export async function renderAudit(el) {
     card(null,
       h('div', { class: 'toolbar' },
         field('Action', action), field('Record', type), field('Record id', record),
-        field('From', from), field('To', to), field('Show', limit)),
-      listStatus.el, count, listBox));
+        field('From', from), field('To', to), field('Show', size)),
+      listStatus.el, count, listBox, pager.el));
 }

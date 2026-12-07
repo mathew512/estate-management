@@ -1,7 +1,8 @@
 import { api } from '../api.js';
-import { h, card, table, field, statusLine } from '../ui.js';
+import { h, card, table, field, statusLine, createPager } from '../ui.js';
 
 const MANAGERS = ['ADMIN', 'PROPERTY_MANAGER'];
+const PAGE = 50;
 
 export async function renderTenants(el, user) {
   const canManage = MANAGERS.includes(user.role);
@@ -11,13 +12,21 @@ export async function renderTenants(el, user) {
   const listBox = h('div', {});
   let seq = 0;
   let timer = null;
+  const pager = createPager(PAGE, () => refresh());
 
   async function load() {
     const run = ++seq;
     const q = search.value.trim();
-    const tenants = await api('GET', '/api/v1/tenants' + (q ? '?q=' + encodeURIComponent(q) : ''));
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    params.set('limit', String(pager.size));
+    params.set('offset', String(pager.offset));
+
+    const tenants = await api('GET', '/api/v1/tenants?' + params.toString());
     if (run !== seq) return;
+
     searchStatus.clear();
+    pager.update(tenants.total === undefined ? tenants.length : tenants.total, tenants.length);
     listBox.replaceChildren(table([
       { label: 'Name', render: t => t.fullName },
       { label: 'Phone', render: t => t.phoneNumber },
@@ -30,15 +39,16 @@ export async function renderTenants(el, user) {
     ], tenants, q ? 'No tenants match that search.' : 'No tenants yet.'));
   }
 
+  const refresh = () => load().catch(err => searchStatus.fail(err.message));
   search.addEventListener('input', () => {
     clearTimeout(timer);
-    timer = setTimeout(() => load().catch(err => searchStatus.fail(err.message)), 300);
+    timer = setTimeout(() => { pager.reset(); refresh(); }, 300);
   });
   await load();
 
   el.append(
     h('h1', { text: 'Tenants' }),
-    card(null, h('div', { class: 'toolbar' }, field('Search', search)), searchStatus.el, listBox));
+    card(null, h('div', { class: 'toolbar' }, field('Search', search)), searchStatus.el, listBox, pager.el));
 
   if (!canManage) return;
 
@@ -58,7 +68,7 @@ export async function renderTenants(el, user) {
   const loginButton = h('button', { type: 'submit', class: 'btn btn-primary', text: 'Create login' });
 
   async function refreshLoginChoices() {
-    const all = await api('GET', '/api/v1/tenants');
+    const all = await api('GET', '/api/v1/tenants?limit=200');
     const without = all.filter(t => !t.hasLogin);
     loginSelect.replaceChildren(...(without.length
       ? without.map(t => h('option', { value: t.id, text: t.fullName + ' (' + t.phoneNumber + ')' }))

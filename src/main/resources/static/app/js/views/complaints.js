@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { h, card, table, badge, field, statusLine, date } from '../ui.js';
+import { h, card, table, badge, field, statusLine, createPager, date } from '../ui.js';
 
 const FILTERS = [
   ['OPEN', 'Open'], ['ALL', 'All'], ['PENDING', 'Pending'],
@@ -7,6 +7,7 @@ const FILTERS = [
 ];
 const CATEGORIES = ['PLUMBING', 'ELECTRICAL', 'WATER', 'STRUCTURAL', 'SECURITY', 'NOISE', 'CLEANING', 'OTHER'];
 const PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
+const PAGE = 25;
 
 const nice = value => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ');
 
@@ -17,6 +18,7 @@ export async function renderComplaints(el) {
   const listBox = h('div', {});
   let seq = 0;
   let timer = null;
+  const pager = createPager(PAGE, () => refresh());
 
   async function load() {
     const run = ++seq;
@@ -24,11 +26,13 @@ export async function renderComplaints(el) {
     if (filter.value === 'OPEN') params.set('open', 'true');
     else if (filter.value !== 'ALL') params.set('status', filter.value);
     if (search.value.trim()) params.set('q', search.value.trim());
-    const query = params.toString();
+    params.set('limit', String(pager.size));
+    params.set('offset', String(pager.offset));
 
-    const complaints = await api('GET', '/api/v1/complaints' + (query ? '?' + query : ''));
+    const complaints = await api('GET', '/api/v1/complaints?' + params.toString());
     if (run !== seq) return;
 
+    pager.update(complaints.total === undefined ? complaints.length : complaints.total, complaints.length);
     listBox.replaceChildren(table([
       { label: 'Logged', render: c => date(c.createdAt) },
       { label: 'Unit', render: c => c.propertyName + ' / ' + c.unitNumber },
@@ -42,16 +46,17 @@ export async function renderComplaints(el) {
   }
 
   const refresh = () => load().catch(err => listStatus.fail(err.message));
-  filter.addEventListener('change', refresh);
+  const filtersChanged = () => { pager.reset(); refresh(); };
+  filter.addEventListener('change', filtersChanged);
   search.addEventListener('input', () => {
     clearTimeout(timer);
-    timer = setTimeout(refresh, 300);
+    timer = setTimeout(filtersChanged, 300);
   });
   await load();
 
   el.append(
     h('h1', { text: 'Complaints' }),
-    card(null, h('div', { class: 'toolbar' }, field('Show', filter), field('Search', search)), listStatus.el, listBox));
+    card(null, h('div', { class: 'toolbar' }, field('Show', filter), field('Search', search)), listStatus.el, listBox, pager.el));
 
   // ---- log a complaint for a tenant, for example one that was phoned in ----
   const leases = await api('GET', '/api/v1/leases?status=ACTIVE');

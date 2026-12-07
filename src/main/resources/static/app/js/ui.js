@@ -183,3 +183,39 @@ export function statCard(label, value, note, tone, meterPercent) {
     note ? h('div', { class: 'stat-note', text: note }) : null,
     meterPercent === undefined ? null : meter(meterPercent));
 }
+
+/**
+ * Previous / Next controls for a long list. onChange is called when the page changes; the screen then
+ * reloads and calls update(total, shown) with the numbers the server reported.
+ */
+export function createPager(initialSize, onChange) {
+  let size = initialSize;
+  let offset = 0;
+  const info = h('span', { class: 'pager-info' });
+  const prev = h('button', { class: 'btn btn-small', type: 'button', text: 'Previous' });
+  const next = h('button', { class: 'btn btn-small', type: 'button', text: 'Next' });
+  prev.addEventListener('click', () => { offset = Math.max(0, offset - size); onChange(); });
+  next.addEventListener('click', () => { offset += size; onChange(); });
+
+  return {
+    el: h('div', { class: 'pager' }, info, prev, next),
+    get size() { return size; },
+    get offset() { return offset; },
+    setSize(n) { size = n; offset = 0; },
+    reset() { offset = 0; },
+    update(total, shown) {
+      // a page that no longer exists (rows were deleted): move back to the last one
+      if (total > 0 && offset >= total) {
+        offset = Math.floor((total - 1) / size) * size;
+        onChange();
+        return;
+      }
+      info.textContent = total === 0 ? 'No results' : (offset + 1) + '-' + (offset + shown) + ' of ' + total;
+      const onePage = total <= size;
+      prev.hidden = onePage;
+      next.hidden = onePage;
+      prev.disabled = offset === 0;
+      next.disabled = offset + shown >= total;
+    },
+  };
+}

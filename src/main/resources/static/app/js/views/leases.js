@@ -1,7 +1,8 @@
 import { api } from '../api.js';
-import { h, card, table, badge, field, statusLine, money, date, today } from '../ui.js';
+import { h, card, table, badge, field, statusLine, createPager, money, date, today } from '../ui.js';
 
 const MANAGERS = ['ADMIN', 'PROPERTY_MANAGER'];
+const PAGE = 50;
 
 export async function renderLeases(el, user) {
   const canManage = MANAGERS.includes(user.role);
@@ -12,6 +13,7 @@ export async function renderLeases(el, user) {
   const listBox = h('div', {});
   let seq = 0;
   let refreshUnits = async () => {};
+  const pager = createPager(PAGE, () => refresh());
 
   function endButton(lease) {
     return h('button', {
@@ -39,9 +41,15 @@ export async function renderLeases(el, user) {
 
   async function load() {
     const run = ++seq;
-    const status = filter.value;
-    const leases = await api('GET', '/api/v1/leases' + (status === 'ALL' ? '' : '?status=' + status));
+    const params = new URLSearchParams();
+    if (filter.value !== 'ALL') params.set('status', filter.value);
+    params.set('limit', String(pager.size));
+    params.set('offset', String(pager.offset));
+
+    const leases = await api('GET', '/api/v1/leases?' + params.toString());
     if (run !== seq) return;
+
+    pager.update(leases.total === undefined ? leases.length : leases.total, leases.length);
 
     const columns = [
       { label: 'Unit', render: l => h('a', { href: '#/properties/' + l.propertyId, text: l.propertyName + ' / ' + l.unitNumber }) },
@@ -57,14 +65,15 @@ export async function renderLeases(el, user) {
     listBox.replaceChildren(table(columns, leases, 'No leases to show.'));
   }
 
-  filter.addEventListener('change', () => load().catch(err => listStatus.fail(err.message)));
+  const refresh = () => load().catch(err => listStatus.fail(err.message));
+  filter.addEventListener('change', () => { pager.reset(); refresh(); });
   await load();
 
   let formCard = null;
   if (canManage) {
     const [properties, tenants] = await Promise.all([
       api('GET', '/api/v1/properties'),
-      api('GET', '/api/v1/tenants'),
+      api('GET', '/api/v1/tenants?limit=200'),
     ]);
 
     if (properties.length === 0) {
@@ -143,6 +152,6 @@ export async function renderLeases(el, user) {
 
   el.append(
     h('h1', { text: 'Leases' }),
-    card(null, h('div', { class: 'toolbar' }, field('Show', filter)), listStatus.el, listBox),
+    card(null, h('div', { class: 'toolbar' }, field('Show', filter)), listStatus.el, listBox, pager.el),
     formCard);
 }

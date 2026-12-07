@@ -47,7 +47,14 @@ export async function api(method, path, body) {
     try { data = JSON.parse(text); } catch (e) { data = null; }
   }
 
-  if (response.ok) return data;
+  if (response.ok) {
+    // Lists carry their full size in a header; keep it on the array as .total
+    if (Array.isArray(data)) {
+      const total = response.headers.get('X-Total-Count');
+      if (total !== null && !Number.isNaN(Number(total))) data.total = Number(total);
+    }
+    return data;
+  }
 
   // The server answers 403 with an empty body both for "not allowed" and for "token no longer valid".
   // Asking who we are tells the two apart.

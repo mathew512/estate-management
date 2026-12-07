@@ -1,10 +1,10 @@
 import { api } from '../api.js';
-import { h, card, table, badge, field, statusLine, monthPicker, money, date, monthLabel } from '../ui.js';
+import { h, card, table, badge, field, statusLine, monthPicker, createPager, money, date, monthLabel } from '../ui.js';
 
 const STATUSES = [
   ['ALL', 'All'], ['PENDING', 'Pending'], ['PARTIALLY_PAID', 'Partially paid'], ['OVERDUE', 'Overdue'], ['PAID', 'Paid'],
 ];
-const LIMIT = 300;
+const PAGE = 50;
 
 export async function renderInvoices(el, user) {
   const status = h('select', {}, STATUSES.map(([value, label]) => h('option', { value, text: label })));
@@ -15,6 +15,7 @@ export async function renderInvoices(el, user) {
   const listBox = h('div', {});
   let seq = 0;
   let timer = null;
+  const pager = createPager(PAGE, () => refresh());
 
   async function load() {
     const run = ++seq;
@@ -22,16 +23,19 @@ export async function renderInvoices(el, user) {
     if (status.value !== 'ALL') params.set('status', status.value);
     if (month.value) params.set('month', month.value + '-01');
     if (search.value.trim()) params.set('q', search.value.trim());
-    const query = params.toString();
+    params.set('limit', String(pager.size));
+    params.set('offset', String(pager.offset));
 
-    const invoices = await api('GET', '/api/v1/invoices' + (query ? '?' + query : ''));
+    const invoices = await api('GET', '/api/v1/invoices?' + params.toString());
     if (run !== seq) return;
+
+    const total = invoices.total === undefined ? invoices.length : invoices.total;
+    pager.update(total, invoices.length);
 
     const invoiced = invoices.reduce((sum, i) => sum + i.totalAmount, 0);
     const outstanding = invoices.reduce((sum, i) => sum + i.balance, 0);
-    totals.textContent = invoices.length + ' invoice(s) - invoiced ' + money(invoiced)
-      + ' - outstanding ' + money(outstanding)
-      + (invoices.length >= LIMIT ? ' (showing the first ' + LIMIT + '; narrow the filters to see others)' : '');
+    totals.textContent = total + ' invoice(s) match. On this page: invoiced ' + money(invoiced)
+      + ', outstanding ' + money(outstanding) + '.';
 
     listBox.replaceChildren(table([
       { label: 'Month', render: i => h('a', { href: '#/invoices/' + i.id, text: monthLabel(i.periodMonth) }) },
@@ -46,11 +50,12 @@ export async function renderInvoices(el, user) {
   }
 
   const refresh = () => load().catch(err => listStatus.fail(err.message));
-  status.addEventListener('change', refresh);
-  month.onChange(refresh);
+  const filtersChanged = () => { pager.reset(); refresh(); };
+  status.addEventListener('change', filtersChanged);
+  month.onChange(filtersChanged);
   search.addEventListener('input', () => {
     clearTimeout(timer);
-    timer = setTimeout(refresh, 300);
+    timer = setTimeout(filtersChanged, 300);
   });
   await load();
 
@@ -58,7 +63,7 @@ export async function renderInvoices(el, user) {
     h('h1', { text: 'Invoices' }),
     card(null,
       h('div', { class: 'toolbar' }, field('Status', status), field('Month', month.el), field('Search', search)),
-      listStatus.el, totals, listBox));
+      listStatus.el, totals, listBox, pager.el));
 
   if (user.role !== 'ADMIN') return;
 
