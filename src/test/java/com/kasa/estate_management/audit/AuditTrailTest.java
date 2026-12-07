@@ -43,22 +43,30 @@ class AuditTrailTest extends ApiTestSupport {
     }
 
     @Test
-    void failedLoginsAreRecordedWithoutThePassword() {
+    void aFailedLoginIsKeptInTheSecurityLogWithoutThePasswordAndNeverInTheAuditLog() {
         String email = "nobody." + shortId() + "@example.com";
 
         Response response = api().send("POST", "/api/v1/auth/login", null,
             "{\"email\":\"" + email + "\",\"password\":\"" + SECRET + "\"}");
         assertThat(response.status()).isEqualTo(400);
 
-        long recorded = jdbc()
-            .sql("SELECT count(*) FROM audit_log WHERE action = 'LOGIN_FAILED' AND actor_label = :email")
+        long events = jdbc()
+            .sql("SELECT count(*) FROM security_events WHERE kind = 'LOGIN_FAILED' AND attempted_email = :email")
             .param("email", email)
             .query(Long.class)
             .single();
-        assertThat(recorded).isEqualTo(1);
+        assertThat(events).isEqualTo(1);
+
+        long inAudit = jdbc()
+            .sql("SELECT count(*) FROM audit_log WHERE position(CAST(:email AS text) in summary) > 0")
+            .param("email", email)
+            .query(Long.class)
+            .single();
+        assertThat(inAudit).isZero();
 
         long leaked = jdbc()
-            .sql("SELECT count(*) FROM audit_log WHERE summary LIKE :p OR actor_label LIKE :p")
+            .sql("SELECT (SELECT count(*) FROM audit_log WHERE summary LIKE :p)"
+                + " + (SELECT count(*) FROM security_events WHERE detail LIKE :p OR attempted_email LIKE :p)")
             .param("p", "%" + SECRET + "%")
             .query(Long.class)
             .single();
@@ -66,7 +74,7 @@ class AuditTrailTest extends ApiTestSupport {
     }
 
     @Test
-    void anAdminsChangeIsAttributedToThem() {
+    void anAdminsChangeIsStoredAsAnIdAndShownByEmailWhenRead() {
         Staff admin = staff(Role.ADMIN);
 
         Response created = api().send("POST", "/api/v1/properties", admin.token(),
@@ -74,12 +82,16 @@ class AuditTrailTest extends ApiTestSupport {
         assertThat(created.status()).isEqualTo(201);
         String propertyId = created.field("id");
 
-        String actor = jdbc()
-            .sql("SELECT actor_label || '|' || actor_role FROM audit_log "
-                + "WHERE entity_id = :id AND action = 'PROPERTY_CREATED'")
+        String stored = jdbc()
+            .sql("SELECT cast(actor_id AS text) || '|' || actor_role || '|' || actor_label FROM audit_log"
+                + " WHERE entity_id = :id AND action = 'PROPERTY_CREATED'")
             .param("id", propertyId)
             .query(String.class)
             .single();
-        assertThat(actor).isEqualTo(admin.email() + "|ADMIN");
+        assertThat(stored).isEqualTo(admin.id() + "|ADMIN|USER");
+
+        Response log = api().send("GET", "/api/v1/audit?entityType=PROPERTY&entityId=" + propertyId,
+            admin.token(), null);
+        assertThat(log.field("actor")).isEqualTo(admin.email());
     }
 }

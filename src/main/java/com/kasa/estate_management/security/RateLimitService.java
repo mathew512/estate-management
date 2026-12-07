@@ -1,7 +1,5 @@
 package com.kasa.estate_management.security;
 
-import com.kasa.estate_management.audit.model.AuditAction;
-import com.kasa.estate_management.audit.service.AuditService;
 import com.kasa.estate_management.common.TooManyRequestsException;
 import com.kasa.estate_management.security.SlidingWindowLimiter.Decision;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,10 +20,10 @@ public class RateLimitService {
     private final SlidingWindowLimiter resetByIp;
     private final SlidingWindowLimiter enquiryByIp;
     private final SlidingWindowLimiter enquiryTotal;
-    private final AuditService auditService;
+    private final SecurityEventService events;
 
     public RateLimitService(
-        AuditService auditService,
+        SecurityEventService events,
         @Value("${ratelimit.window-minutes:15}") int windowMinutes,
         @Value("${ratelimit.login.max-attempts-per-ip:20}") int loginPerIp,
         @Value("${ratelimit.login.max-attempts-per-account:5}") int loginPerAccount,
@@ -34,7 +32,7 @@ public class RateLimitService {
         @Value("${ratelimit.enquiry.max-per-ip:5}") int enquiryPerIp,
         @Value("${ratelimit.enquiry.max-total:200}") int enquiryMaxTotal
     ) {
-        this.auditService = auditService;
+        this.events = events;
         Duration window = Duration.ofMinutes(Math.max(1, windowMinutes));
         Duration enquiryWindow = Duration.ofMinutes(Math.max(1, enquiryWindowMinutes));
         this.loginByIp = new SlidingWindowLimiter(loginPerIp, window, MAX_KEYS);
@@ -46,7 +44,8 @@ public class RateLimitService {
 
     /**
      * Call before checking the password. Takes one slot from the address and the account; if
-     * either is full, throws, and the password is never checked.
+     * either is full, throws, and the password is never checked. A block is recorded once, in the
+     * security log (which is cleaned), not in the permanent audit log.
      */
     public void beforeLogin(String ip, String email) {
         Instant now = Instant.now();
@@ -56,9 +55,9 @@ public class RateLimitService {
         Decision byIp = loginByIp.tryAcquire(ipKey, now);
         if (!byIp.allowed()) {
             if (byIp.firstBlock()) {
-                auditService.recordBestEffortAs("ip:" + ipKey, null, null, AuditAction.LOGIN_BLOCKED,
-                    "USER", null, "Too many login attempts from address " + ipKey
-                        + "; blocked for about " + minutes(byIp.retryAfterSeconds()) + " minute(s)");
+                events.record("LOGIN_BLOCKED", null, ipKey,
+                    "Too many login attempts from this address; blocked for about "
+                        + minutes(byIp.retryAfterSeconds()) + " minute(s)");
             }
             throw new TooManyRequestsException(byIp.retryAfterSeconds());
         }
@@ -67,8 +66,8 @@ public class RateLimitService {
         if (!byAccount.allowed()) {
             loginByIp.releaseLast(ipKey); // a refused request must not use up the address's allowance
             if (byAccount.firstBlock()) {
-                auditService.recordBestEffortAs(accountKey, null, null, AuditAction.LOGIN_BLOCKED,
-                    "USER", null, "Too many failed logins for this account; blocked for about "
+                events.record("LOGIN_BLOCKED", email, ipKey,
+                    "Too many failed logins for this account; blocked for about "
                         + minutes(byAccount.retryAfterSeconds()) + " minute(s)");
             }
             throw new TooManyRequestsException(byAccount.retryAfterSeconds());

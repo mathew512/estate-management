@@ -83,7 +83,7 @@ public class UserAdminService {
 
         auditService.record(active ? AuditAction.USER_REACTIVATED : AuditAction.USER_DEACTIVATED,
             "USER", saved.getId(),
-            (active ? "Reactivated" : "Deactivated") + " the account of " + saved.getEmail());
+            (active ? "Reactivated" : "Deactivated") + " the account");
         return saved;
     }
 
@@ -105,7 +105,7 @@ public class UserAdminService {
         User saved = userRepository.save(target);
 
         auditService.record(AuditAction.USER_PASSWORD_RESET_BY_ADMIN, "USER", saved.getId(),
-            "Reset the password of " + saved.getEmail());
+            "Reset the password");
         return saved;
     }
 
@@ -128,7 +128,7 @@ public class UserAdminService {
         User saved = userRepository.save(user);
 
         auditService.record(AuditAction.USER_PASSWORD_CHANGED, "USER", saved.getId(),
-            saved.getEmail() + " changed their own password");
+            "Changed their own password");
         return saved;
     }
 

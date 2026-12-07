@@ -26,6 +26,7 @@ public class AuditLog {
     @Column(name = "actor_id", updatable = false)
     private UUID actorId;
 
+    /** Only the kind of actor (USER or SYSTEM), never a name, email or address. */
     @Column(name = "actor_label", nullable = false, updatable = false)
     private String actorLabel;
 
@@ -40,6 +41,10 @@ public class AuditLog {
 
     @Column(name = "entity_id", updatable = false)
     private String entityId;
+
+    /** The other person involved, if any, for example the person a complaint was assigned to. */
+    @Column(name = "subject_id", updatable = false)
+    private UUID subjectId;
 
     @Column(nullable = false, updatable = false)
     private String summary;

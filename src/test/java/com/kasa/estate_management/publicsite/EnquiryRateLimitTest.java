@@ -1,6 +1,6 @@
 package com.kasa.estate_management.publicsite;
 
-import com.kasa.estate_management.audit.service.AuditService;
+import com.kasa.estate_management.security.SecurityEventService;
 import com.kasa.estate_management.common.TooManyRequestsException;
 import com.kasa.estate_management.security.RateLimitService;
 import org.junit.jupiter.api.Test;
@@ -12,7 +12,7 @@ class EnquiryRateLimitTest {
 
     @Test
     void oneAddressIsLimitedWhileAnotherIsNot() {
-        RateLimitService limits = new RateLimitService(mock(AuditService.class), 15, 20, 5, 10, 60, 3, 100);
+        RateLimitService limits = new RateLimitService(mock(SecurityEventService.class), 15, 20, 5, 10, 60, 3, 100);
 
         for (int i = 0; i < 3; i++) {
             limits.checkEnquiry("1.1.1.1");
@@ -24,7 +24,7 @@ class EnquiryRateLimitTest {
 
     @Test
     void aTotalCapStopsEveryoneWhenSomethingIsFloodingFromManyAddresses() {
-        RateLimitService limits = new RateLimitService(mock(AuditService.class), 15, 20, 5, 10, 60, 100, 4);
+        RateLimitService limits = new RateLimitService(mock(SecurityEventService.class), 15, 20, 5, 10, 60, 100, 4);
 
         for (int i = 0; i < 4; i++) {
             limits.checkEnquiry("10.0.0." + i);

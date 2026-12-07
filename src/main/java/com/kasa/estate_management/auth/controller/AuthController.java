@@ -50,7 +50,7 @@ public class AuthController {
         // Counted before the password is checked, so a refused request costs the server almost nothing.
         rateLimitService.beforeLogin(ip, request.email());
 
-        User user = userService.authenticate(request.email(), request.password());
+        User user = userService.authenticate(request.email(), request.password(), ip);
         rateLimitService.afterLoginSuccess(ip, request.email());
 
         String token = jwtService.generateToken(user);

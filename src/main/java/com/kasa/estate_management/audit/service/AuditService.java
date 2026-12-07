@@ -26,8 +26,20 @@ public class AuditService {
     private static final Logger log = LoggerFactory.getLogger(AuditService.class);
     private static final ZoneId NAIROBI = ZoneId.of("Africa/Nairobi");
     private static final int MAX_LIMIT = 500;
+    private static final String REMOVED = "(removed account)";
 
-    private record Actor(UUID id, String label, String role) {}
+    // Names are looked up here, so the permanent table never has to hold them.
+    private static final String SELECT =
+        "SELECT a.id, a.occurred_at, a.actor_id, a.actor_label, a.actor_role, a.action, a.entity_type,"
+            + " a.entity_id, a.subject_id, a.summary,"
+            + " ua.email AS actor_email, us.email AS subject_email, ue.email AS entity_email"
+            + " FROM audit_log a"
+            + " LEFT JOIN users ua ON ua.id = a.actor_id"
+            + " LEFT JOIN users us ON us.id = a.subject_id"
+            + " LEFT JOIN users ue ON a.entity_type = 'USER' AND CAST(ue.id AS text) = a.entity_id"
+            + " WHERE 1 = 1";
+
+    private record Actor(UUID id, String role) {}
 
     private final AuditWriter writer;
     private final JdbcClient jdbc;
@@ -42,27 +54,31 @@ public class AuditService {
      * caller's transaction. It fails the caller on purpose: no unaudited business changes.
      */
     public void record(AuditAction action, String entityType, UUID entityId, String summary) {
-        Actor actor = currentActor();
-        writer.write(actor.id(), actor.label(), actor.role(), action, entityType, entityId, summary);
+        record(action, entityType, entityId, summary, null);
     }
 
-    /** Same, but for a named actor (for example a person using a public endpoint, where nobody is logged in yet). */
-    public void recordAs(String actorLabel, UUID actorId, String actorRole, AuditAction action,
-                         String entityType, UUID entityId, String summary) {
-        writer.write(actorId, actorLabel, actorRole, action, entityType, entityId, summary);
+    /** Same, naming a second person involved (for example who a complaint was assigned to). */
+    public void record(AuditAction action, String entityType, UUID entityId, String summary, UUID subjectId) {
+        Actor actor = currentActor();
+        writer.write(actor.id(), actor.role(), action, entityType, entityId, summary, subjectId);
+    }
+
+    /** For a named actor, for example a person using a public endpoint where nobody is logged in yet. */
+    public void recordAs(UUID actorId, String actorRole, AuditAction action, String entityType,
+                         UUID entityId, String summary) {
+        writer.write(actorId, actorRole, action, entityType, entityId, summary, null);
     }
 
     /** Own transaction, never throws. For events where an audit problem must not break the request. */
     public void recordBestEffort(AuditAction action, String entityType, UUID entityId, String summary) {
         Actor actor = currentActor();
-        recordBestEffortAs(actor.label(), actor.id(), actor.role(), action, entityType, entityId, summary);
+        recordBestEffortAs(actor.id(), actor.role(), action, entityType, entityId, summary);
     }
 
-    /** Own transaction, never throws, with an explicit actor (used for logins, where nobody is authenticated yet). */
-    public void recordBestEffortAs(String actorLabel, UUID actorId, String actorRole, AuditAction action,
-                                   String entityType, UUID entityId, String summary) {
+    public void recordBestEffortAs(UUID actorId, String actorRole, AuditAction action, String entityType,
+                                   UUID entityId, String summary) {
         try {
-            writer.writeInNewTransaction(actorId, actorLabel, actorRole, action, entityType, entityId, summary);
+            writer.writeInNewTransaction(actorId, actorRole, action, entityType, entityId, summary, null);
         } catch (RuntimeException e) {
             log.error("Could not write audit entry {}", action, e);
         }
@@ -70,60 +86,77 @@ public class AuditService {
 
     public List<AuditEntryResponse> search(String entityType, String entityId, UUID actorId, String action,
                                            LocalDate from, LocalDate to, int limit) {
-        StringBuilder sql = new StringBuilder("""
-            SELECT id, occurred_at, actor_id, actor_label, actor_role, action, entity_type, entity_id, summary
-            FROM audit_log WHERE 1 = 1""");
+        StringBuilder sql = new StringBuilder(SELECT);
         Map<String, Object> params = new HashMap<>();
 
         if (hasText(entityType)) {
-            sql.append(" AND entity_type = :entityType");
+            sql.append(" AND a.entity_type = :entityType");
             params.put("entityType", entityType.trim().toUpperCase());
         }
         if (hasText(entityId)) {
-            sql.append(" AND entity_id = :entityId");
+            sql.append(" AND a.entity_id = :entityId");
             params.put("entityId", entityId.trim());
         }
         if (actorId != null) {
-            sql.append(" AND actor_id = :actorId");
+            sql.append(" AND a.actor_id = :actorId");
             params.put("actorId", actorId);
         }
         if (hasText(action)) {
-            sql.append(" AND action = :action");
+            sql.append(" AND a.action = :action");
             params.put("action", action.trim().toUpperCase());
         }
         if (from != null) {
-            sql.append(" AND occurred_at >= :from");
+            sql.append(" AND a.occurred_at >= :from");
             params.put("from", Timestamp.from(from.atStartOfDay(NAIROBI).toInstant()));
         }
         if (to != null) {
-            sql.append(" AND occurred_at < :to");
+            sql.append(" AND a.occurred_at < :to");
             params.put("to", Timestamp.from(to.plusDays(1).atStartOfDay(NAIROBI).toInstant()));
         }
 
-        sql.append(" ORDER BY occurred_at DESC LIMIT :limit");
+        sql.append(" ORDER BY a.occurred_at DESC LIMIT :limit");
         params.put("limit", Math.max(1, Math.min(limit, MAX_LIMIT)));
 
         return jdbc.sql(sql.toString())
             .params(params)
-            .query((rs, rowNum) -> new AuditEntryResponse(
-                rs.getObject("id", UUID.class),
-                rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("actor_id", UUID.class),
-                rs.getString("actor_label"),
-                rs.getString("actor_role"),
-                rs.getString("action"),
-                rs.getString("entity_type"),
-                rs.getString("entity_id"),
-                rs.getString("summary")))
+            .query((rs, rowNum) -> {
+                UUID actor = rs.getObject("actor_id", UUID.class);
+                UUID subjectId = rs.getObject("subject_id", UUID.class);
+                String type = rs.getString("entity_type");
+                String entity = rs.getString("entity_id");
+
+                String actorName = actor == null
+                    ? ("SYSTEM".equals(rs.getString("actor_label")) ? "SYSTEM" : "(unknown)")
+                    : orRemoved(rs.getString("actor_email"));
+                String entityLabel = ("USER".equals(type) && entity != null) ? orRemoved(rs.getString("entity_email")) : null;
+                String subject = subjectId == null ? null : orRemoved(rs.getString("subject_email"));
+
+                return new AuditEntryResponse(
+                    rs.getObject("id", UUID.class),
+                    rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
+                    actor,
+                    actorName,
+                    rs.getString("actor_role"),
+                    rs.getString("action"),
+                    type,
+                    entity,
+                    entityLabel,
+                    subject,
+                    rs.getString("summary"));
+            })
             .list();
     }
 
     private Actor currentActor() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof User user) {
-            return new Actor(user.getId(), user.getEmail(), user.getRole().name());
+            return new Actor(user.getId(), user.getRole().name());
         }
-        return new Actor(null, "SYSTEM", null);
+        return new Actor(null, null);
+    }
+
+    private static String orRemoved(String email) {
+        return email != null ? email : REMOVED;
     }
 
     private static boolean hasText(String value) {

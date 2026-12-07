@@ -91,7 +91,7 @@ public class PasswordResetService {
         notificationService.queueSms("+" + msisdn, message, NotificationType.PASSWORD_RESET, null);
 
         // Attributed to the account owner; neither the phone number nor the code is recorded.
-        auditService.recordAs(user.getEmail(), user.getId(), user.getRole().name(),
+        auditService.recordAs(user.getId(), user.getRole().name(),
             AuditAction.PASSWORD_RESET_REQUESTED, "USER", user.getId(), "Password reset code requested by SMS");
     }
 
@@ -131,7 +131,7 @@ public class PasswordResetService {
             // Only counted guesses are logged (at most five per code), so repeated attempts
             // against a locked code cannot flood the audit trail.
             int used = reset.getAttempts();
-            auditService.recordAs(user.getEmail(), user.getId(), user.getRole().name(),
+            auditService.recordAs(user.getId(), user.getRole().name(),
                 AuditAction.PASSWORD_RESET_FAILED, "USER", user.getId(),
                 "Wrong password reset code (attempt " + used + " of " + MAX_ATTEMPTS + ")"
                     + (used >= MAX_ATTEMPTS ? "; code now locked" : ""));
@@ -146,7 +146,7 @@ public class PasswordResetService {
         open.forEach(c -> c.setUsedAt(now));
         codeRepository.saveAll(open);
 
-        auditService.recordAs(user.getEmail(), user.getId(), user.getRole().name(),
+        auditService.recordAs(user.getId(), user.getRole().name(),
             AuditAction.PASSWORD_RESET_COMPLETED, "USER", user.getId(), "Password changed using an SMS code");
         return true;
     }

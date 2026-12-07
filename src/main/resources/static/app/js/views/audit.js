@@ -8,6 +8,7 @@ const nice = value => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/
 
 function recordCell(entry) {
   const label = nice(entry.entityType);
+  if (entry.entityLabel) return label + ': ' + entry.entityLabel;
   if (entry.entityId && UUID.test(entry.entityId) && LINKS[entry.entityType]) {
     return h('a', { href: LINKS[entry.entityType] + entry.entityId, text: label });
   }
@@ -55,7 +56,10 @@ export async function renderAudit(el) {
       { label: 'Who', render: e => (e.actorRole ? [e.actor, ' ', badge(e.actorRole)] : e.actor) },
       { label: 'Action', render: e => nice(e.action) },
       { label: 'Record', render: e => recordCell(e) },
-      { label: 'What happened', render: e => h('span', { class: 'wrap-text', text: e.summary }) },
+      {
+        label: 'What happened',
+        render: e => h('span', { class: 'wrap-text', text: e.summary + (e.subject ? ' (' + e.subject + ')' : '') }),
+      },
     ], entries, 'No entries match these filters.'));
   }
 
@@ -69,7 +73,7 @@ export async function renderAudit(el) {
 
   el.append(
     h('h1', { text: 'Audit log' }),
-    h('p', { class: 'muted', text: 'Every change to money, tenancy and accounts. Entries cannot be edited or deleted.' }),
+    h('p', { class: 'muted', text: 'Every change to money, tenancy and accounts. Entries cannot be edited or deleted. Names are looked up when you read the log, and an erased account shows as "(removed account)". Failed logins are in the Security log.' }),
     card(null,
       h('div', { class: 'toolbar' },
         field('Action', action), field('Record', type), field('Record id', record),

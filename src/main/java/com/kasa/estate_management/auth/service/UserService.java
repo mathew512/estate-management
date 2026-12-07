@@ -5,6 +5,7 @@ import com.kasa.estate_management.audit.service.AuditService;
 import com.kasa.estate_management.auth.model.Role;
 import com.kasa.estate_management.auth.model.User;
 import com.kasa.estate_management.auth.repository.UserRepository;
+import com.kasa.estate_management.security.SecurityEventService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,12 +19,14 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    private final SecurityEventService securityEvents;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       AuditService auditService) {
+                       AuditService auditService, SecurityEventService securityEvents) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.auditService = auditService;
+        this.securityEvents = securityEvents;
     }
 
     @Transactional
@@ -42,8 +45,8 @@ public class UserService {
             .build();
 
         User saved = userRepository.save(user);
-        auditService.record(AuditAction.USER_CREATED, "USER", saved.getId(),
-            "Created " + role + " account for " + email);
+        // The new account is the record (its id is stored); its email is never written to the log.
+        auditService.record(AuditAction.USER_CREATED, "USER", saved.getId(), "Created " + role + " account");
         return saved;
     }
 
@@ -52,31 +55,37 @@ public class UserService {
             .orElseThrow(() -> new IllegalArgumentException("User not found: " + id));
     }
 
-    public User authenticate(String email, String rawPassword) {
+    /**
+     * Checks a login. Every failure is written to the security log (which holds the typed email and the
+     * address for a limited time). The permanent audit log gets an entry only when the account is real,
+     * and it holds the account's id, never an email or an address.
+     */
+    public User authenticate(String email, String rawPassword, String ip) {
         Optional<User> found = userRepository.findByEmail(email);
 
         if (found.isEmpty()) {
-            auditService.recordBestEffortAs(email, null, null, AuditAction.LOGIN_FAILED,
-                "USER", null, "Login failed: unknown email");
+            securityEvents.record("LOGIN_FAILED", email, ip, "Unknown email");
             throw new IllegalArgumentException("Invalid email or password");
         }
 
         User user = found.get();
 
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
-            auditService.recordBestEffortAs(user.getEmail(), user.getId(), user.getRole().name(),
-                AuditAction.LOGIN_FAILED, "USER", user.getId(), "Login failed: wrong password");
+            securityEvents.record("LOGIN_FAILED", email, ip, "Wrong password");
+            auditService.recordBestEffortAs(user.getId(), user.getRole().name(), AuditAction.LOGIN_FAILED,
+                "USER", user.getId(), "Login failed: wrong password");
             throw new IllegalArgumentException("Invalid email or password");
         }
 
         if (!user.isActive()) {
-            auditService.recordBestEffortAs(user.getEmail(), user.getId(), user.getRole().name(),
-                AuditAction.LOGIN_FAILED, "USER", user.getId(), "Login refused: account disabled");
+            securityEvents.record("LOGIN_FAILED", email, ip, "Account disabled");
+            auditService.recordBestEffortAs(user.getId(), user.getRole().name(), AuditAction.LOGIN_FAILED,
+                "USER", user.getId(), "Login refused: account disabled");
             throw new IllegalArgumentException("Account is disabled");
         }
 
-        auditService.recordBestEffortAs(user.getEmail(), user.getId(), user.getRole().name(),
-            AuditAction.LOGIN_SUCCESS, "USER", user.getId(), "Logged in");
+        auditService.recordBestEffortAs(user.getId(), user.getRole().name(), AuditAction.LOGIN_SUCCESS,
+            "USER", user.getId(), "Logged in");
         return user;
     }
 }

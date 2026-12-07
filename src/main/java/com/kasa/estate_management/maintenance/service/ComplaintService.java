@@ -134,7 +134,7 @@ public class ComplaintService {
         Complaint saved = complaintRepository.save(complaint);
 
         auditService.record(AuditAction.COMPLAINT_ASSIGNED, "COMPLAINT", saved.getId(),
-            "Assigned to " + staff.getEmail() + (startsWork ? "; status moved to IN_PROGRESS" : ""));
+            "Assigned to a staff member" + (startsWork ? "; status moved to IN_PROGRESS" : ""), staff.getId());
 
         if (startsWork) {
             tenantNotifier.complaintUpdated(saved, ComplaintStatus.IN_PROGRESS);
