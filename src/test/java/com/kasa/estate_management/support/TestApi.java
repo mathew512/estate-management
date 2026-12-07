@@ -101,6 +101,25 @@ public final class TestApi {
         }
     }
 
+    public record Paged(int status, String body, int total) {}
+
+    /** A list request that also reads the total the server reports in the X-Total-Count header (-1 if missing). */
+    public Paged getPaged(String path, String token) {
+        try {
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                .timeout(Duration.ofSeconds(30))
+                .GET();
+            if (token != null) {
+                builder.header("Authorization", "Bearer " + token);
+            }
+            HttpResponse<String> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            int total = response.headers().firstValue("X-Total-Count").map(Integer::parseInt).orElse(-1);
+            return new Paged(response.statusCode(), response.body(), total);
+        } catch (Exception e) {
+            throw new IllegalStateException("Request failed: GET " + path, e);
+        }
+    }
+
     /** Logs in and returns the token, or fails the test with the status that came back. */
     public String login(String email, String password) {
         Response response = send("POST", "/api/v1/auth/login", null,

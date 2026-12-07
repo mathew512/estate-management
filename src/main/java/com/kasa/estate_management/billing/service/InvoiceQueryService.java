@@ -2,6 +2,9 @@ package com.kasa.estate_management.billing.service;
 
 import com.kasa.estate_management.billing.dto.InvoiceViews.InvoiceListItem;
 import com.kasa.estate_management.billing.model.InvoiceStatus;
+import com.kasa.estate_management.common.Page;
+import com.kasa.estate_management.common.PagedQuery;
+import com.kasa.estate_management.common.Paging;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -18,8 +21,6 @@ import java.util.UUID;
 /** Read-only invoice lists for the staff screens. One query, so there is no per-row lookup. */
 @Service
 public class InvoiceQueryService {
-
-    private static final int LIMIT = 300;
 
     private static final String SELECT = """
         SELECT i.id, i.lease_id, i.period_month, i.rent_amount, i.utility_amount, i.penalty_amount,
@@ -60,7 +61,7 @@ public class InvoiceQueryService {
 
     /** Every filter is optional. Any date inside a month selects that month. */
     @Transactional(readOnly = true)
-    public List<InvoiceListItem> search(InvoiceStatus status, LocalDate month, String q) {
+    public Page<InvoiceListItem> search(InvoiceStatus status, LocalDate month, String q, Paging paging) {
         StringBuilder sql = new StringBuilder(SELECT);
         Map<String, Object> params = new HashMap<>();
 
@@ -78,10 +79,8 @@ public class InvoiceQueryService {
             params.put("pattern", "%" + q.trim().toLowerCase() + "%");
         }
 
-        sql.append(" ORDER BY i.period_month DESC, p.name, u.unit_number LIMIT :limit");
-        params.put("limit", LIMIT);
-
-        return jdbc.sql(sql.toString()).params(params).query(MAPPER).list();
+        return PagedQuery.run(jdbc, sql.toString(), params,
+            "ORDER BY i.period_month DESC, p.name, u.unit_number, i.id", paging, MAPPER);
     }
 
     @Transactional(readOnly = true)

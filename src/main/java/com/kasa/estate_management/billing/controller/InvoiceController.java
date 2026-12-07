@@ -8,6 +8,7 @@ import com.kasa.estate_management.billing.model.Invoice;
 import com.kasa.estate_management.billing.model.InvoiceStatus;
 import com.kasa.estate_management.billing.service.InvoiceQueryService;
 import com.kasa.estate_management.billing.service.InvoiceService;
+import com.kasa.estate_management.common.Paging;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -48,15 +49,20 @@ public class InvoiceController {
         return invoiceQueryService.get(id);
     }
 
-    /** All filters are optional: ?status=, ?month=2026-11-01 (any day in the month), ?q= tenant, unit or property. */
+    /**
+     * All filters are optional: ?status=, ?month=2026-11-01 (any day in the month), ?q= tenant, unit or
+     * property, then ?limit= and ?offset=. The total number of matches is in the X-Total-Count header.
+     */
     @GetMapping
-    public List<InvoiceListItem> list(
+    public ResponseEntity<List<InvoiceListItem>> list(
         @RequestParam(name = "status", required = false) InvoiceStatus status,
         @RequestParam(name = "month", required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate month,
-        @RequestParam(name = "q", required = false) String q
+        @RequestParam(name = "q", required = false) String q,
+        @RequestParam(name = "limit", required = false) Integer limit,
+        @RequestParam(name = "offset", required = false) Integer offset
     ) {
-        return invoiceQueryService.search(status, month, q);
+        return invoiceQueryService.search(status, month, q, Paging.of(limit, offset, 300, 300)).toResponse();
     }
 
     private InvoiceResponse toResponse(Invoice i) {

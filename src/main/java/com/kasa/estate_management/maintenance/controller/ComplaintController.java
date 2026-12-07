@@ -1,6 +1,7 @@
 package com.kasa.estate_management.maintenance.controller;
 
 import com.kasa.estate_management.auth.model.User;
+import com.kasa.estate_management.common.Paging;
 import com.kasa.estate_management.maintenance.dto.ComplaintDtos.AssignComplaintRequest;
 import com.kasa.estate_management.maintenance.dto.ComplaintDtos.ComplaintResponse;
 import com.kasa.estate_management.maintenance.dto.ComplaintDtos.CreateComplaintRequest;
@@ -41,22 +42,24 @@ public class ComplaintController {
     }
 
     /**
-     * All filters are optional: ?open=true (pending or in progress), ?status=, ?unitId=,
-     * and ?q= (part of a tenant, unit, property or title).
+     * All filters are optional: ?open=true (pending or in progress), ?status=, ?unitId=, ?q= (part of a
+     * tenant, unit, property or title), then ?limit= and ?offset=. The total is in the X-Total-Count header.
      */
     @GetMapping
-    public List<ComplaintView> list(
+    public ResponseEntity<List<ComplaintView>> list(
         @RequestParam(name = "status", required = false) ComplaintStatus status,
         @RequestParam(name = "open", required = false, defaultValue = "false") boolean open,
         @RequestParam(name = "q", required = false) String q,
-        @RequestParam(name = "unitId", required = false) UUID unitId
+        @RequestParam(name = "unitId", required = false) UUID unitId,
+        @RequestParam(name = "limit", required = false) Integer limit,
+        @RequestParam(name = "offset", required = false) Integer offset
     ) {
-        return queries.search(status, open, q, unitId, null);
+        return queries.search(status, open, q, unitId, null, Paging.of(limit, offset, 300, 300)).toResponse();
     }
 
     @GetMapping("/mine")
     public List<ComplaintView> mine(@AuthenticationPrincipal User currentUser) {
-        return queries.search(null, false, null, null, currentUser.getId());
+        return queries.search(null, false, null, null, currentUser.getId(), Paging.of(null, null, 300, 300)).items();
     }
 
     @GetMapping("/{id}")

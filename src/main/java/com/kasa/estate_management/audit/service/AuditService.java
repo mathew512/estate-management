@@ -3,8 +3,12 @@ package com.kasa.estate_management.audit.service;
 import com.kasa.estate_management.audit.dto.AuditDtos.AuditEntryResponse;
 import com.kasa.estate_management.audit.model.AuditAction;
 import com.kasa.estate_management.auth.model.User;
+import com.kasa.estate_management.common.Page;
+import com.kasa.estate_management.common.PagedQuery;
+import com.kasa.estate_management.common.Paging;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,7 +20,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -25,7 +28,6 @@ public class AuditService {
 
     private static final Logger log = LoggerFactory.getLogger(AuditService.class);
     private static final ZoneId NAIROBI = ZoneId.of("Africa/Nairobi");
-    private static final int MAX_LIMIT = 500;
     private static final String REMOVED = "(removed account)";
 
     // Names are looked up here, so the permanent table never has to hold them.
@@ -38,6 +40,32 @@ public class AuditService {
             + " LEFT JOIN users us ON us.id = a.subject_id"
             + " LEFT JOIN users ue ON a.entity_type = 'USER' AND CAST(ue.id AS text) = a.entity_id"
             + " WHERE 1 = 1";
+
+    private static final RowMapper<AuditEntryResponse> MAPPER = (rs, rowNum) -> {
+        UUID actor = rs.getObject("actor_id", UUID.class);
+        UUID subjectId = rs.getObject("subject_id", UUID.class);
+        String type = rs.getString("entity_type");
+        String entity = rs.getString("entity_id");
+
+        String actorName = actor == null
+            ? ("SYSTEM".equals(rs.getString("actor_label")) ? "SYSTEM" : "(unknown)")
+            : orRemoved(rs.getString("actor_email"));
+        String entityLabel = ("USER".equals(type) && entity != null) ? orRemoved(rs.getString("entity_email")) : null;
+        String subject = subjectId == null ? null : orRemoved(rs.getString("subject_email"));
+
+        return new AuditEntryResponse(
+            rs.getObject("id", UUID.class),
+            rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
+            actor,
+            actorName,
+            rs.getString("actor_role"),
+            rs.getString("action"),
+            type,
+            entity,
+            entityLabel,
+            subject,
+            rs.getString("summary"));
+    };
 
     private record Actor(UUID id, String role) {}
 
@@ -84,8 +112,9 @@ public class AuditService {
         }
     }
 
-    public List<AuditEntryResponse> search(String entityType, String entityId, UUID actorId, String action,
-                                           LocalDate from, LocalDate to, int limit) {
+    /** Newest first. Every filter is optional. */
+    public Page<AuditEntryResponse> search(String entityType, String entityId, UUID actorId, String action,
+                                           LocalDate from, LocalDate to, Paging paging) {
         StringBuilder sql = new StringBuilder(SELECT);
         Map<String, Object> params = new HashMap<>();
 
@@ -114,37 +143,7 @@ public class AuditService {
             params.put("to", Timestamp.from(to.plusDays(1).atStartOfDay(NAIROBI).toInstant()));
         }
 
-        sql.append(" ORDER BY a.occurred_at DESC LIMIT :limit");
-        params.put("limit", Math.max(1, Math.min(limit, MAX_LIMIT)));
-
-        return jdbc.sql(sql.toString())
-            .params(params)
-            .query((rs, rowNum) -> {
-                UUID actor = rs.getObject("actor_id", UUID.class);
-                UUID subjectId = rs.getObject("subject_id", UUID.class);
-                String type = rs.getString("entity_type");
-                String entity = rs.getString("entity_id");
-
-                String actorName = actor == null
-                    ? ("SYSTEM".equals(rs.getString("actor_label")) ? "SYSTEM" : "(unknown)")
-                    : orRemoved(rs.getString("actor_email"));
-                String entityLabel = ("USER".equals(type) && entity != null) ? orRemoved(rs.getString("entity_email")) : null;
-                String subject = subjectId == null ? null : orRemoved(rs.getString("subject_email"));
-
-                return new AuditEntryResponse(
-                    rs.getObject("id", UUID.class),
-                    rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
-                    actor,
-                    actorName,
-                    rs.getString("actor_role"),
-                    rs.getString("action"),
-                    type,
-                    entity,
-                    entityLabel,
-                    subject,
-                    rs.getString("summary"));
-            })
-            .list();
+        return PagedQuery.run(jdbc, sql.toString(), params, "ORDER BY a.occurred_at DESC, a.id", paging, MAPPER);
     }
 
     private Actor currentActor() {

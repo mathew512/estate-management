@@ -1,5 +1,8 @@
 package com.kasa.estate_management.maintenance.service;
 
+import com.kasa.estate_management.common.Page;
+import com.kasa.estate_management.common.PagedQuery;
+import com.kasa.estate_management.common.Paging;
 import com.kasa.estate_management.maintenance.dto.ComplaintViews.ComplaintView;
 import com.kasa.estate_management.maintenance.model.ComplaintCategory;
 import com.kasa.estate_management.maintenance.model.ComplaintPriority;
@@ -20,8 +23,6 @@ import java.util.UUID;
 @Service
 public class ComplaintQueryService {
 
-    private static final int LIMIT = 300;
-
     private static final String SELECT = """
         SELECT c.id, c.category, c.title, c.description, c.priority, c.status,
                c.resolution_notes, c.resolved_at, c.created_at, c.updated_at,
@@ -35,12 +36,11 @@ public class ComplaintQueryService {
         LEFT JOIN users a ON a.id = c.assigned_to
         WHERE 1 = 1""";
 
-    // A plain string with a leading space, so it can never be glued onto the filter before it.
-    // (A text block would strip that space and turn ":assignedTo ORDER" into one parameter name.)
-    private static final String ORDER_AND_LIMIT =
-        " ORDER BY CASE c.status WHEN 'PENDING' THEN 0 WHEN 'IN_PROGRESS' THEN 1 WHEN 'RESOLVED' THEN 2 ELSE 3 END,"
+    // Open work first, urgent before normal, oldest first; the id at the end keeps pages from overlapping.
+    private static final String ORDER =
+        "ORDER BY CASE c.status WHEN 'PENDING' THEN 0 WHEN 'IN_PROGRESS' THEN 1 WHEN 'RESOLVED' THEN 2 ELSE 3 END,"
             + " CASE c.priority WHEN 'URGENT' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END,"
-            + " c.created_at LIMIT :limit";
+            + " c.created_at, c.id";
 
     private static final RowMapper<ComplaintView> MAPPER = (rs, rowNum) -> {
         OffsetDateTime resolved = rs.getObject("resolved_at", OffsetDateTime.class);
@@ -71,10 +71,10 @@ public class ComplaintQueryService {
         this.jdbc = JdbcClient.create(dataSource);
     }
 
-    /** Every filter is optional. Open work comes first, urgent before normal, oldest first. */
+    /** Every filter is optional. */
     @Transactional(readOnly = true)
-    public List<ComplaintView> search(ComplaintStatus status, boolean openOnly, String q,
-                                      UUID unitId, UUID assignedTo) {
+    public Page<ComplaintView> search(ComplaintStatus status, boolean openOnly, String q,
+                                      UUID unitId, UUID assignedTo, Paging paging) {
         StringBuilder sql = new StringBuilder(SELECT);
         Map<String, Object> params = new HashMap<>();
 
@@ -99,10 +99,7 @@ public class ComplaintQueryService {
             params.put("pattern", "%" + q.trim().toLowerCase() + "%");
         }
 
-        sql.append(ORDER_AND_LIMIT);
-        params.put("limit", LIMIT);
-
-        return jdbc.sql(sql.toString()).params(params).query(MAPPER).list();
+        return PagedQuery.run(jdbc, sql.toString(), params, ORDER, paging, MAPPER);
     }
 
     @Transactional(readOnly = true)
