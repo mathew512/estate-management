@@ -76,6 +76,10 @@ public class SecurityConfig {
                 // Who a complaint can be assigned to
                 .requestMatchers("/api/v1/staff/**").hasAnyRole("ADMIN", "PROPERTY_MANAGER")
 
+                // Website enquiries: managers read and answer them, only administrators delete
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/enquiries/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/enquiries/**").hasAnyRole("ADMIN", "PROPERTY_MANAGER")
+
                 // Tenant self-service: tenants only ever see their own data
                 .requestMatchers("/api/v1/me/**").hasRole("TENANT")
 

@@ -3,6 +3,7 @@ import { h, badge, loading, errorBox, field } from './ui.js';
 import { routes, homeFor, GROUPS } from './routes.js';
 
 const root = document.getElementById('app');
+const BADGE_ROLES = ['ADMIN', 'PROPERTY_MANAGER'];
 let routeRun = 0;
 let validated = false;
 let notice = '';
@@ -26,6 +27,22 @@ function logout() {
   notice = '';
   go('/login');
 }
+
+/** Shows how many website enquiries are new next to the menu item. A failure here never disturbs the page. */
+async function refreshBadges(user) {
+  if (!user || !BADGE_ROLES.includes(user.role)) return;
+  try {
+    const result = await api('GET', '/api/v1/enquiries/new-count');
+    const link = document.querySelector('a[data-route="/enquiries"]');
+    if (!link) return;
+    const old = link.querySelector('.nav-badge');
+    if (old) old.remove();
+    if (result.count > 0) link.append(h('span', { class: 'nav-badge', text: String(result.count) }));
+  } catch (e) {
+    // the badge is a convenience only
+  }
+}
+window.addEventListener('kasa:badges', () => refreshBadges(session.user));
 
 function renderLogin() {
   const error = h('p', { class: 'error', role: 'alert', text: notice });
@@ -81,7 +98,12 @@ function renderLayout(user, path, def) {
     if (items.length === 0) continue;
     groups.push(h('div', { class: 'nav-group' },
       h('div', { class: 'nav-group-label', text: group }),
-      items.map(r => h('a', { href: '#' + r.path, class: isActive(r.path, path) ? 'active' : null, text: r.title }))));
+      items.map(r => h('a', {
+        href: '#' + r.path,
+        'data-route': r.path,
+        class: isActive(r.path, path) ? 'active' : null,
+        text: r.title,
+      }))));
   }
 
   const main = h('main', { id: 'main', class: 'page' });
@@ -144,6 +166,7 @@ async function route() {
   document.title = def.title + ' - Kasa Estate';
   const main = renderLayout(user, path, def);
   main.append(loading());
+  refreshBadges(user);
 
   const content = h('div', {});
   try {

@@ -128,3 +128,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #9fd2c3; border-c
 .dropzone.over { border-color: var(--brand); background: #eef7f3; }
 .dropzone:focus-within { outline: 2px solid #9fd2c3; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- enquiries ---- */
+.nav-badge { margin-left: .5rem; background: var(--accent); color: #2b2100; font-size: .72rem; font-weight: 700; padding: .05rem .45rem; border-radius: 999px; }
+.badge-new { background: #fdf0d2; color: var(--warn); }
+.badge-contacted { background: #dbe9f7; color: var(--info); }
+.enquiry-head { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; justify-content: space-between; }
+.enquiry-contact { margin: .4rem 0; }
+.enquiry-actions { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: .8rem; margin-top: .8rem; }
+@media (max-width: 700px) { .enquiry-actions { grid-template-columns: 1fr; } }

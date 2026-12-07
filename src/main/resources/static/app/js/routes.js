@@ -10,6 +10,7 @@ import { renderInvoice } from './views/invoice.js';
 import { renderComplaints } from './views/complaints.js';
 import { renderComplaint } from './views/complaint.js';
 import { renderMeterReadings } from './views/meterReadings.js';
+import { renderEnquiries } from './views/enquiries.js';
 import { renderReports } from './views/reports.js';
 import { renderAudit } from './views/audit.js';
 import { renderNotifications } from './views/notifications.js';
@@ -44,6 +45,7 @@ export const routes = [
   { path: '/reports', title: 'Reports', group: 'Money', roles: STAFF, render: renderReports },
   { path: '/complaints', title: 'Complaints', group: 'Operations', roles: MANAGERS, render: renderComplaints },
   { path: '/complaints/:id', title: 'Complaint', roles: FIELD_STAFF, hidden: true, render: renderComplaint },
+  { path: '/enquiries', title: 'Enquiries', group: 'Operations', roles: MANAGERS, render: renderEnquiries },
   { path: '/meter-readings', title: 'Meter readings', group: 'Operations', roles: FIELD_STAFF, render: renderMeterReadings },
   { path: '/users', title: 'Users', group: 'Administration', roles: ADMIN_ONLY, render: renderUsers },
   { path: '/audit', title: 'Audit log', group: 'Administration', roles: ADMIN_ONLY, render: renderAudit },
