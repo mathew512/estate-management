@@ -7,6 +7,7 @@ import { renderTenants } from './views/tenants.js';
 import { renderLeases } from './views/leases.js';
 import { renderInvoices } from './views/invoices.js';
 import { renderInvoice } from './views/invoice.js';
+import { renderPayments } from './views/payments.js';
 import { renderComplaints } from './views/complaints.js';
 import { renderComplaint } from './views/complaint.js';
 import { renderMeterReadings } from './views/meterReadings.js';
@@ -20,6 +21,7 @@ import { renderAccount } from './views/account.js';
 
 export const STAFF = ['ADMIN', 'PROPERTY_MANAGER', 'ACCOUNTANT'];
 const MANAGERS = ['ADMIN', 'PROPERTY_MANAGER'];
+const FINANCE = ['ADMIN', 'ACCOUNTANT'];
 const PROPERTY_VIEWERS = [...STAFF, 'CARETAKER'];
 const FIELD_STAFF = [...MANAGERS, 'CARETAKER'];
 const ADMIN_ONLY = ['ADMIN'];
@@ -43,6 +45,7 @@ export const routes = [
   { path: '/leases', title: 'Leases', group: 'Property', roles: STAFF, render: renderLeases },
   { path: '/invoices', title: 'Invoices', group: 'Money', roles: STAFF, render: renderInvoices },
   { path: '/invoices/:id', title: 'Invoice', roles: STAFF, hidden: true, render: renderInvoice },
+  { path: '/payments', title: 'Payments', group: 'Money', roles: FINANCE, render: renderPayments },
   { path: '/reports', title: 'Reports', group: 'Money', roles: STAFF, render: renderReports },
   { path: '/complaints', title: 'Complaints', group: 'Operations', roles: MANAGERS, render: renderComplaints },
   { path: '/complaints/:id', title: 'Complaint', roles: FIELD_STAFF, hidden: true, render: renderComplaint },

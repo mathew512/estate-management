@@ -1,10 +1,12 @@
 import { api } from '../api.js';
 import { h, card, statCard, table, money, percent, date, monthLabel } from '../ui.js';
 
+const PAYMENT_ROLES = ['ADMIN', 'ACCOUNTANT'];
+
 const QUICK = {
-  ADMIN: [['Add a tenant', '#/tenants'], ['New lease', '#/leases'], ['Log a complaint', '#/complaints'], ['Record a payment', '#/invoices']],
+  ADMIN: [['Add a tenant', '#/tenants'], ['New lease', '#/leases'], ['Log a complaint', '#/complaints'], ['Record a payment', '#/invoices'], ['Payments', '#/payments']],
   PROPERTY_MANAGER: [['Add a tenant', '#/tenants'], ['New lease', '#/leases'], ['Log a complaint', '#/complaints']],
-  ACCOUNTANT: [['Record a payment', '#/invoices'], ['See reports', '#/reports']],
+  ACCOUNTANT: [['Record a payment', '#/invoices'], ['Payments', '#/payments'], ['See reports', '#/reports']],
 };
 
 function greeting() {
@@ -14,9 +16,12 @@ function greeting() {
 }
 
 export async function renderDashboard(el, user) {
-  const [summary, arrears] = await Promise.all([
+  const [summary, arrears, attention] = await Promise.all([
     api('GET', '/api/v1/reports/summary'),
     api('GET', '/api/v1/reports/arrears'),
+    PAYMENT_ROLES.includes(user.role)
+      ? api('GET', '/api/v1/payments/ledger/attention-count')
+      : Promise.resolve(null),
   ]);
   const first = (user.fullName || '').split(' ')[0];
 
@@ -24,6 +29,11 @@ export async function renderDashboard(el, user) {
     h('div', { class: 'page-head' },
       h('h1', { text: greeting() + (first ? ', ' + first : '') }),
       h('p', { class: 'muted', text: 'Figures as of ' + date(summary.asOf) })),
+    attention && attention.count > 0
+      ? card(null, h('p', {},
+          h('strong', { text: attention.count + (attention.count === 1 ? ' payment needs' : ' payments need') + ' attention. ' }),
+          h('a', { href: '#/payments', text: 'Review them' })))
+      : null,
     h('div', { class: 'quick' },
       (QUICK[user.role] || []).map(([label, href]) => h('a', { class: 'btn', href, text: label }))),
     h('div', { class: 'stats' },

@@ -2,6 +2,7 @@ package com.kasa.estate_management.payment.service;
 
 import com.kasa.estate_management.audit.model.AuditAction;
 import com.kasa.estate_management.audit.service.AuditService;
+import com.kasa.estate_management.auth.model.User;
 import com.kasa.estate_management.billing.model.Invoice;
 import com.kasa.estate_management.billing.model.InvoiceStatus;
 import com.kasa.estate_management.billing.repository.InvoiceRepository;
@@ -13,10 +14,12 @@ import com.kasa.estate_management.payment.model.PaymentStatus;
 import com.kasa.estate_management.payment.repository.PaymentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientResponseException;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -28,22 +31,27 @@ public class PaymentService {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
+    private record HeldPayment(boolean needsReconciliation, BigDecimal money, UUID invoiceId, String receipt) {}
+
     private final PaymentRepository paymentRepository;
     private final InvoiceRepository invoiceRepository;
     private final MpesaClient mpesaClient;
     private final TenantNotifier tenantNotifier;
     private final AuditService auditService;
+    private final JdbcClient jdbc;
 
     public PaymentService(PaymentRepository paymentRepository,
                           InvoiceRepository invoiceRepository,
                           MpesaClient mpesaClient,
                           TenantNotifier tenantNotifier,
-                          AuditService auditService) {
+                          AuditService auditService,
+                          DataSource dataSource) {
         this.paymentRepository = paymentRepository;
         this.invoiceRepository = invoiceRepository;
         this.mpesaClient = mpesaClient;
         this.tenantNotifier = tenantNotifier;
         this.auditService = auditService;
+        this.jdbc = JdbcClient.create(dataSource);
     }
 
     @Transactional
@@ -193,6 +201,14 @@ public class PaymentService {
 
         Payment saved = paymentRepository.save(payment);
 
+        // What Safaricom really sent, and whether staff must deal with it, are kept as plain columns.
+        jdbc.sql("UPDATE payments SET received_amount = CAST(:received AS numeric), needs_reconciliation = :flag"
+                + " WHERE id = :id")
+            .param("received", paidAmount)
+            .param("flag", !applied)
+            .param("id", saved.getId())
+            .update();
+
         if (applied) {
             BigDecimal remaining = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
             auditService.record(AuditAction.MPESA_PAYMENT_CONFIRMED, "INVOICE", invoice.getId(),
@@ -209,8 +225,95 @@ public class PaymentService {
         }
     }
 
+    /**
+     * Staff decision: the money that arrived (and was not applied automatically) belongs on this invoice.
+     * The full received amount is applied, or nothing is. The invoice must be the same tenant's.
+     */
+    @Transactional
+    public Payment reconcile(User actor, UUID paymentId, UUID targetInvoiceId, String note) {
+        HeldPayment held = lockPayment(paymentId);
+        if (!held.needsReconciliation()) {
+            throw new IllegalArgumentException("This payment does not need reconciliation");
+        }
+
+        Invoice original = invoiceRepository.findById(held.invoiceId())
+            .orElseThrow(() -> new IllegalStateException("Invoice missing for payment " + paymentId));
+        Invoice target = invoiceRepository.findByIdForUpdate(targetInvoiceId)
+            .orElseThrow(() -> new IllegalArgumentException("Invoice not found: " + targetInvoiceId));
+
+        if (!original.getLease().getTenant().getId().equals(target.getLease().getTenant().getId())) {
+            throw new IllegalArgumentException("Choose an invoice of the same tenant as the payment");
+        }
+
+        applyToInvoice(target, held.money()); // refuses a paid invoice, or one that owes less than the payment
+
+        jdbc.sql("UPDATE payments SET invoice_id = :invoice, amount = :money, needs_reconciliation = FALSE,"
+                + " reconciled_at = now(), reconciled_by = :actor, reconciliation_note = CAST(:note AS varchar),"
+                + " result_description = 'Reconciled by staff and applied to the invoice'"
+                + " WHERE id = :id")
+            .param("invoice", target.getId())
+            .param("money", held.money())
+            .param("actor", actor.getId())
+            .param("note", cleanNote(note))
+            .param("id", paymentId)
+            .update();
+
+        BigDecimal remaining = target.getTotalAmount().subtract(target.getAmountPaid());
+        auditService.record(AuditAction.PAYMENT_RECONCILED, "INVOICE", target.getId(),
+            "Applied M-Pesa payment " + paymentId + " (receipt " + held.receipt() + ") of "
+                + held.money().toPlainString() + " to this invoice; invoice now " + target.getStatus()
+                + ", balance " + remaining.toPlainString());
+
+        // Read after the update above, so the receipt SMS shows the amount that was applied.
+        Payment payment = paymentRepository.findById(paymentId)
+            .orElseThrow(() -> new IllegalStateException("Payment missing: " + paymentId));
+        tenantNotifier.paymentReceived(payment, target);
+        return payment;
+    }
+
+    /** Staff decision: this money was dealt with outside the system (for example refunded). Nothing is applied. */
+    @Transactional
+    public void resolveWithoutApplying(User actor, UUID paymentId, String note) {
+        HeldPayment held = lockPayment(paymentId);
+        if (!held.needsReconciliation()) {
+            throw new IllegalArgumentException("This payment does not need reconciliation");
+        }
+
+        String cleaned = cleanNote(note);
+        if (cleaned == null) {
+            throw new IllegalArgumentException("A note is required to mark a payment as handled outside the system");
+        }
+
+        jdbc.sql("UPDATE payments SET needs_reconciliation = FALSE, reconciled_at = now(), reconciled_by = :actor,"
+                + " reconciliation_note = :note,"
+                + " result_description = 'Handled outside the system (not applied to any invoice)'"
+                + " WHERE id = :id")
+            .param("actor", actor.getId())
+            .param("note", cleaned)
+            .param("id", paymentId)
+            .update();
+
+        auditService.record(AuditAction.PAYMENT_RESOLVED_MANUALLY, "INVOICE", held.invoiceId(),
+            "Marked M-Pesa payment " + paymentId + " (receipt " + held.receipt() + ") of "
+                + held.money().toPlainString() + " as handled outside the system; not applied to any invoice");
+    }
+
     public List<Payment> getByInvoice(UUID invoiceId) {
         return paymentRepository.findByInvoiceId(invoiceId);
+    }
+
+    /** Locks the payment row, so two people cannot resolve the same payment at the same moment. */
+    private HeldPayment lockPayment(UUID paymentId) {
+        return jdbc.sql("SELECT needs_reconciliation, COALESCE(received_amount, amount) AS money, invoice_id,"
+                + " mpesa_receipt_number FROM payments WHERE id = :id FOR UPDATE")
+            .param("id", paymentId)
+            .query((rs, n) -> new HeldPayment(
+                rs.getBoolean("needs_reconciliation"),
+                rs.getBigDecimal("money"),
+                rs.getObject("invoice_id", UUID.class),
+                rs.getString("mpesa_receipt_number")))
+            .optional()
+            .orElseThrow(() -> new IllegalArgumentException("Payment not found: " + paymentId));
     }
 
     private void applyToInvoice(Invoice invoice, BigDecimal amount) {
@@ -233,6 +336,17 @@ public class PaymentService {
         }
 
         invoiceRepository.save(invoice);
+    }
+
+    private static String cleanNote(String note) {
+        if (note == null) {
+            return null;
+        }
+        String cleaned = note.replaceAll("[\\p{Cntrl}&&[^\\n\\r]]", "").trim();
+        if (cleaned.isEmpty()) {
+            return null;
+        }
+        return cleaned.length() > 500 ? cleaned.substring(0, 500) : cleaned;
     }
 
     private static String truncate(String text) {
