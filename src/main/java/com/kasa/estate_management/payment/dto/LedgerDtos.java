@@ -26,6 +26,8 @@ public class LedgerDtos {
         String resultDescription,
         boolean needsReconciliation,
         boolean stuck,
+        int checkAttempts,
+        Instant lastCheckedAt,
         Instant reconciledAt,
         String reconciledBy,
         String reconciliationNote,

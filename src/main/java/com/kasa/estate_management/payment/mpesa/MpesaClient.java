@@ -6,6 +6,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +26,14 @@ public class MpesaClient {
         String checkoutRequestId,
         String responseCode,
         String customerMessage
+    ) {}
+
+    /** The answer to "what happened to this prompt?". processing means Safaricom has not decided yet. */
+    public record StkQueryResult(
+        String checkoutRequestId,
+        String resultCode,
+        String resultDesc,
+        boolean processing
     ) {}
 
     private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
@@ -55,6 +64,11 @@ public class MpesaClient {
         this.shortcode = shortcode;
         this.passkey = passkey;
         this.callbackUrl = callbackUrl;
+    }
+
+    /** True when there are enough settings to ask Safaricom about a prompt (the callback address is not needed for that). */
+    public boolean isConfigured() {
+        return !consumerKey.isBlank() && !consumerSecret.isBlank() && !passkey.isBlank();
     }
 
     public StkPushResult stkPush(String phoneNumber, BigDecimal amount, String accountReference, String description) {
@@ -101,6 +115,60 @@ public class MpesaClient {
             String.valueOf(response.get("ResponseCode")),
             String.valueOf(response.get("CustomerMessage"))
         );
+    }
+
+    /**
+     * Asks Safaricom what happened to a prompt we sent. The answer says whether it succeeded, but unlike
+     * the callback it carries no receipt number.
+     */
+    public StkQueryResult stkQuery(String checkoutRequestId) {
+        if (!isConfigured()) {
+            throw new IllegalStateException("M-Pesa is not configured: set the MPESA_* environment variables");
+        }
+
+        String timestamp = LocalDateTime.now(NAIROBI).format(TIMESTAMP_FORMAT);
+        String password = Base64.getEncoder().encodeToString(
+            (shortcode + passkey + timestamp).getBytes(StandardCharsets.UTF_8));
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("BusinessShortCode", shortcode);
+        body.put("Password", password);
+        body.put("Timestamp", timestamp);
+        body.put("CheckoutRequestID", checkoutRequestId);
+
+        try {
+            Map<String, Object> response = restClient.post()
+                .uri("/mpesa/stkpushquery/v1/query")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + getAccessToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(new ParameterizedTypeReference<Map<String, Object>>() {});
+            return toQueryResult(checkoutRequestId, response);
+        } catch (RestClientResponseException e) {
+            if (isStillProcessing(e.getResponseBodyAsString())) {
+                return new StkQueryResult(checkoutRequestId, null, "The transaction is being processed", true);
+            }
+            throw new IllegalStateException("M-Pesa status query failed (HTTP " + e.getStatusCode().value() + ")");
+        }
+    }
+
+    static StkQueryResult toQueryResult(String checkoutRequestId, Map<String, Object> response) {
+        if (response == null) {
+            throw new IllegalStateException("Empty response from M-Pesa");
+        }
+        Object code = response.get("ResultCode");
+        if (code == null || String.valueOf(code).isBlank()) {
+            throw new IllegalStateException("M-Pesa did not say what happened to the prompt");
+        }
+        Object desc = response.get("ResultDesc");
+        return new StkQueryResult(checkoutRequestId, String.valueOf(code).trim(),
+            desc == null ? "" : String.valueOf(desc), false);
+    }
+
+    /** Safaricom answers "not decided yet" with an error whose code is 500.001.1001. */
+    static boolean isStillProcessing(String errorBody) {
+        return errorBody != null && errorBody.contains("500.001.1001");
     }
 
     private String getAccessToken() {

@@ -38,6 +38,7 @@ public class PaymentQueryService {
     private static final String SELECT =
         "SELECT p.id, p.created_at, p.paid_at, p.method, p.status, p.amount, p.received_amount, p.reference,"
             + " p.mpesa_receipt_number, p.result_description, p.needs_reconciliation, " + STUCK + " AS stuck,"
+            + " p.check_attempts, p.last_checked_at,"
             + " p.reconciled_at, p.reconciliation_note, rb.full_name AS reconciled_by_name,"
             + " i.id AS invoice_id, i.period_month, pr.name AS property_name, u.unit_number,"
             + " t.id AS tenant_id, t.full_name AS tenant_name"
@@ -52,6 +53,7 @@ public class PaymentQueryService {
 
     private static final RowMapper<PaymentListItem> MAPPER = (rs, rowNum) -> {
         OffsetDateTime paid = rs.getObject("paid_at", OffsetDateTime.class);
+        OffsetDateTime checked = rs.getObject("last_checked_at", OffsetDateTime.class);
         OffsetDateTime reconciled = rs.getObject("reconciled_at", OffsetDateTime.class);
         return new PaymentListItem(
             rs.getObject("id", UUID.class),
@@ -66,6 +68,8 @@ public class PaymentQueryService {
             rs.getString("result_description"),
             rs.getBoolean("needs_reconciliation"),
             rs.getBoolean("stuck"),
+            rs.getInt("check_attempts"),
+            checked == null ? null : checked.toInstant(),
             reconciled == null ? null : reconciled.toInstant(),
             rs.getString("reconciled_by_name"),
             rs.getString("reconciliation_note"),

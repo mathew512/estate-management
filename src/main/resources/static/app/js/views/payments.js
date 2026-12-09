@@ -9,6 +9,8 @@ const METHODS = [['ALL', 'Any method'], ['MPESA', 'M-Pesa'], ['BANK', 'Bank'], [
 const METHOD_NAME = { MPESA: 'M-Pesa', BANK: 'Bank', CASH: 'Cash' };
 const PAGE = 50;
 
+const waitingForMpesa = p => p.method === 'MPESA' && p.status === 'PENDING';
+
 function amountCell(p) {
   if (p.needsReconciliation) {
     const got = p.receivedAmount != null ? p.receivedAmount : p.amount;
@@ -30,8 +32,17 @@ function detailText(p) {
     return 'Resolved by ' + (p.reconciledBy || 'staff') + ' on ' + date(p.reconciledAt)
       + (p.reconciliationNote ? ': ' + p.reconciliationNote : '');
   }
-  if (p.stuck) return 'The M-Pesa prompt has had no answer for over 15 minutes.';
+  if (waitingForMpesa(p)) {
+    const checked = p.checkAttempts > 0
+      ? ' Checked with M-Pesa ' + p.checkAttempts + (p.checkAttempts === 1 ? ' time' : ' times')
+        + ', last ' + dateTime(p.lastCheckedAt) + '.'
+      : '';
+    return (p.stuck ? 'No answer from M-Pesa for over 15 minutes.' : 'Waiting for the customer to answer the prompt.') + checked;
+  }
   if (p.status === 'FAILED') return p.resultDescription || '';
+  if (p.status === 'SUCCESS' && !p.mpesaReceiptNumber && p.method === 'MPESA') {
+    return 'Confirmed by M-Pesa. The receipt number is not known yet.';
+  }
   return '';
 }
 
@@ -51,6 +62,34 @@ export async function renderPayments(el) {
   let seq = 0;
   let timer = null;
   const pager = createPager(PAGE, () => refresh());
+
+  function actionCell(p) {
+    if (p.needsReconciliation) {
+      return h('button', { class: 'btn btn-small btn-primary', type: 'button', text: 'Resolve', onclick: () => openResolve(p) });
+    }
+    if (waitingForMpesa(p)) {
+      return h('button', {
+        class: 'btn btn-small', type: 'button', text: 'Check with M-Pesa',
+        onclick: event => checkWithMpesa(p, event.currentTarget),
+      });
+    }
+    if (p.status === 'SUCCESS') return h('a', { href: '#/receipts/' + p.id, text: 'Receipt' });
+    return null;
+  }
+
+  async function checkWithMpesa(p, button) {
+    button.disabled = true;
+    listStatus.clear();
+    try {
+      const result = await api('POST', '/api/v1/payments/ledger/' + p.id + '/check');
+      if (result.outcome === 'FAILED') listStatus.fail(result.message);
+      else listStatus.ok(result.message);
+      await load();
+    } catch (err) {
+      listStatus.fail(err.message);
+      button.disabled = false;
+    }
+  }
 
   async function load() {
     const run = ++seq;
@@ -82,12 +121,7 @@ export async function renderPayments(el) {
       { label: 'Reference', render: p => p.mpesaReceiptNumber || p.reference || '' },
       { label: 'Status', render: p => statusCell(p) },
       { label: 'Details', render: p => h('span', { class: 'wrap-text', text: detailText(p) }) },
-      {
-        label: '',
-        render: p => (p.needsReconciliation
-          ? h('button', { class: 'btn btn-small btn-primary', type: 'button', text: 'Resolve', onclick: () => openResolve(p) })
-          : (p.status === 'SUCCESS' ? h('a', { href: '#/receipts/' + p.id, text: 'Receipt' }) : null)),
-      },
+      { label: '', render: p => actionCell(p) },
     ], payments, show.value === 'ATTENTION' ? 'Nothing needs attention.' : 'No payments match these filters.'));
   }
 
@@ -199,7 +233,7 @@ export async function renderPayments(el) {
 
   el.append(
     h('h1', { text: 'Payments' }),
-    h('p', { class: 'muted', text: 'Every payment received. Money that arrives but cannot be applied automatically waits under "Needs attention" until someone decides where it belongs.' }),
+    h('p', { class: 'muted', text: 'Every payment received. Money that arrives but cannot be applied automatically waits under "Needs attention" until someone decides where it belongs. M-Pesa prompts with no answer are checked with Safaricom every few minutes.' }),
     panel,
     card(null,
       h('div', { class: 'toolbar' },

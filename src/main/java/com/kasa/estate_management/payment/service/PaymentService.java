@@ -141,7 +141,8 @@ public class PaymentService {
 
     /**
      * Applies the result Safaricom reports for an STK Push. Safe to call more than once
-     * for the same CheckoutRequestID: only a PENDING payment is ever changed.
+     * for the same CheckoutRequestID: only a PENDING payment is ever changed, except that a late
+     * callback fills in the receipt number of a payment that was confirmed by a status query.
      */
     @Transactional
     public void handleMpesaCallback(String checkoutRequestId, int resultCode, String resultDesc,
@@ -154,7 +155,7 @@ public class PaymentService {
 
         Payment payment = found.get();
         if (payment.getStatus() != PaymentStatus.PENDING) {
-            log.info("Ignoring repeated M-Pesa callback for {}", checkoutRequestId);
+            addLateReceipt(payment, checkoutRequestId, resultCode, receiptNumber);
             return;
         }
 
@@ -223,6 +224,113 @@ public class PaymentService {
                 "M-Pesa receipt " + receiptNumber + ": " + paidAmount + " received (requested "
                     + payment.getAmount().toPlainString() + ") but not applied; needs manual reconciliation");
         }
+    }
+
+    /** A callback that arrives after a status query already settled the payment may carry the missing receipt number. */
+    private void addLateReceipt(Payment payment, String checkoutRequestId, int resultCode, String receiptNumber) {
+        boolean worthAdding = payment.getStatus() == PaymentStatus.SUCCESS
+            && resultCode == 0
+            && payment.getMpesaReceiptNumber() == null
+            && receiptNumber != null && !receiptNumber.isBlank()
+            && !paymentRepository.existsByMpesaReceiptNumber(receiptNumber);
+
+        if (!worthAdding) {
+            log.info("Ignoring repeated M-Pesa callback for {}", checkoutRequestId);
+            return;
+        }
+
+        payment.setMpesaReceiptNumber(receiptNumber);
+        paymentRepository.save(payment);
+        auditService.record(AuditAction.MPESA_PAYMENT_CONFIRMED, "INVOICE", payment.getInvoice().getId(),
+            "Receipt number " + receiptNumber + " added to M-Pesa payment " + payment.getId()
+                + " by a late callback");
+    }
+
+    /**
+     * Safaricom's status query said this prompt was paid, but it does not give a receipt number. The requested
+     * amount is applied (a successful prompt always charges exactly what was asked), unless the invoice can no
+     * longer take it, in which case the payment goes to the reconciliation queue. Safe to call twice.
+     */
+    @Transactional
+    public void confirmFromStatusQuery(String checkoutRequestId) {
+        Optional<Payment> found = paymentRepository.findByCheckoutRequestIdForUpdate(checkoutRequestId);
+        if (found.isEmpty()) {
+            log.warn("Status query result for unknown CheckoutRequestID {}", checkoutRequestId);
+            return;
+        }
+
+        Payment payment = found.get();
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            log.info("Payment for {} was already settled", checkoutRequestId);
+            return;
+        }
+
+        Invoice invoice = invoiceRepository.findByIdForUpdate(payment.getInvoice().getId())
+            .orElseThrow(() -> new IllegalStateException("Invoice missing for payment " + payment.getId()));
+
+        BigDecimal balance = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
+        boolean fitsBalance = balance.signum() > 0 && payment.getAmount().compareTo(balance) <= 0;
+
+        payment.setStatus(PaymentStatus.SUCCESS);
+        payment.setPaidAt(Instant.now());
+        if (fitsBalance) {
+            applyToInvoice(invoice, payment.getAmount());
+            payment.setResultDescription("Confirmed by M-Pesa status query (receipt number not provided)");
+        } else {
+            payment.setResultDescription("RECEIVED BUT NOT APPLIED - confirmed by M-Pesa status query");
+        }
+        Payment saved = paymentRepository.save(payment);
+
+        jdbc.sql("UPDATE payments SET received_amount = amount, needs_reconciliation = :flag WHERE id = :id")
+            .param("flag", !fitsBalance)
+            .param("id", saved.getId())
+            .update();
+
+        if (fitsBalance) {
+            BigDecimal remaining = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
+            auditService.record(AuditAction.MPESA_PAYMENT_CONFIRMED, "INVOICE", invoice.getId(),
+                "M-Pesa payment " + saved.getId() + " of " + saved.getAmount().toPlainString()
+                    + " confirmed by status query (no receipt number yet); invoice now " + invoice.getStatus()
+                    + ", balance " + remaining.toPlainString());
+            tenantNotifier.paymentReceived(saved, invoice);
+        } else {
+            auditService.record(AuditAction.MPESA_NEEDS_RECONCILIATION, "INVOICE", invoice.getId(),
+                "M-Pesa payment " + saved.getId() + " of " + saved.getAmount().toPlainString()
+                    + " confirmed by status query but the invoice can no longer take it; needs manual reconciliation");
+        }
+    }
+
+    /** The CheckoutRequestID of an M-Pesa payment that is still waiting for an answer, or empty. */
+    public Optional<String> pendingMpesaCheckoutId(UUID paymentId) {
+        return jdbc.sql("SELECT checkout_request_id FROM payments WHERE id = :id AND method = 'MPESA'"
+                + " AND status = 'PENDING' AND checkout_request_id IS NOT NULL")
+            .param("id", paymentId)
+            .query(String.class)
+            .optional();
+    }
+
+    /** Notes that Safaricom was asked about this payment now. */
+    public void recordStatusCheck(UUID paymentId) {
+        jdbc.sql("UPDATE payments SET last_checked_at = now(), check_attempts = check_attempts + 1 WHERE id = :id")
+            .param("id", paymentId)
+            .update();
+    }
+
+    /**
+     * Prompts worth asking about now: pending for more than 3 minutes but less than a day, at most 6 checks so far,
+     * and not checked in the last 4 minutes. Oldest first.
+     */
+    public List<UUID> paymentsDueForStatusCheck(int limit) {
+        return jdbc.sql("SELECT id FROM payments WHERE method = 'MPESA' AND status = 'PENDING'"
+                + " AND checkout_request_id IS NOT NULL"
+                + " AND created_at < now() - interval '3 minutes'"
+                + " AND created_at > now() - interval '24 hours'"
+                + " AND check_attempts < 6"
+                + " AND (last_checked_at IS NULL OR last_checked_at < now() - interval '4 minutes')"
+                + " ORDER BY created_at, id LIMIT :limit")
+            .param("limit", limit)
+            .query((rs, n) -> rs.getObject(1, UUID.class))
+            .list();
     }
 
     /**

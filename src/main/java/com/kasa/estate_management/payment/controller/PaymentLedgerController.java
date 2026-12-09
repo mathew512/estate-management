@@ -8,6 +8,8 @@ import com.kasa.estate_management.payment.dto.LedgerDtos.ReconcileRequest;
 import com.kasa.estate_management.payment.dto.LedgerDtos.ResolveRequest;
 import com.kasa.estate_management.payment.model.PaymentMethod;
 import com.kasa.estate_management.payment.model.PaymentStatus;
+import com.kasa.estate_management.payment.mpesa.MpesaStatusChecker;
+import com.kasa.estate_management.payment.mpesa.MpesaStatusChecker.Outcome;
 import com.kasa.estate_management.payment.service.PaymentQueryService;
 import com.kasa.estate_management.payment.service.PaymentService;
 import jakarta.validation.Valid;
@@ -28,10 +30,13 @@ public class PaymentLedgerController {
 
     private final PaymentQueryService queries;
     private final PaymentService payments;
+    private final MpesaStatusChecker statusChecker;
 
-    public PaymentLedgerController(PaymentQueryService queries, PaymentService payments) {
+    public PaymentLedgerController(PaymentQueryService queries, PaymentService payments,
+                                   MpesaStatusChecker statusChecker) {
         this.queries = queries;
         this.payments = payments;
+        this.statusChecker = statusChecker;
     }
 
     /**
@@ -79,5 +84,36 @@ public class PaymentLedgerController {
                                    @AuthenticationPrincipal User actor) {
         payments.resolveWithoutApplying(actor, id, request.note());
         return queries.get(id);
+    }
+
+    /** Asks M-Pesa right now what happened to a prompt that has not been answered. */
+    @PostMapping("/{id}/check")
+    public Map<String, Object> check(@PathVariable("id") UUID id) {
+        PaymentListItem before = queries.get(id);
+        if (before.method() != PaymentMethod.MPESA || before.status() != PaymentStatus.PENDING) {
+            throw new IllegalArgumentException("This payment is not waiting for M-Pesa");
+        }
+
+        Outcome outcome = statusChecker.check(id);
+        if (outcome == Outcome.UNAVAILABLE) {
+            throw new IllegalStateException("M-Pesa is not configured or could not be reached. Try again shortly.");
+        }
+
+        PaymentListItem after = queries.get(id);
+        return Map.<String, Object>of("outcome", outcome.name(), "message", messageFor(outcome, after), "payment", after);
+    }
+
+    private static String messageFor(Outcome outcome, PaymentListItem payment) {
+        return switch (outcome) {
+            case CONFIRMED -> "M-Pesa confirms the payment went through. "
+                + (payment.needsReconciliation()
+                    ? "It could not be applied automatically, so it is waiting under Needs attention."
+                    : "It has been applied to the invoice and the tenant has been sent a receipt.");
+            case FAILED -> "M-Pesa reports that the payment did not go through"
+                + ((payment.resultDescription() == null || payment.resultDescription().isBlank())
+                    ? "." : ": " + payment.resultDescription());
+            case STILL_PENDING -> "M-Pesa says the prompt is still being processed. Try again in a minute.";
+            default -> "This payment was updated while you were checking. Reload to see it.";
+        };
     }
 }
