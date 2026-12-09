@@ -32,6 +32,7 @@ export async function renderTenants(el, user) {
       { label: 'Phone', render: t => t.phoneNumber },
       { label: 'Email', render: t => t.email || '-' },
       { label: 'Current unit', render: t => t.currentUnits || '-' },
+      { label: '', render: t => h('a', { href: '#/statements/' + t.id, text: 'Statement' }) },
       {
         label: 'Login',
         render: t => h('span', { class: 'badge' + (t.hasLogin ? ' badge-success' : ''), text: t.hasLogin ? 'has login' : 'no login' }),

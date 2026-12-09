@@ -86,7 +86,7 @@ export async function renderPayments(el) {
         label: '',
         render: p => (p.needsReconciliation
           ? h('button', { class: 'btn btn-small btn-primary', type: 'button', text: 'Resolve', onclick: () => openResolve(p) })
-          : null),
+          : (p.status === 'SUCCESS' ? h('a', { href: '#/receipts/' + p.id, text: 'Receipt' }) : null)),
       },
     ], payments, show.value === 'ATTENTION' ? 'Nothing needs attention.' : 'No payments match these filters.'));
   }

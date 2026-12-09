@@ -8,6 +8,8 @@ import { renderLeases } from './views/leases.js';
 import { renderInvoices } from './views/invoices.js';
 import { renderInvoice } from './views/invoice.js';
 import { renderPayments } from './views/payments.js';
+import { renderReceipt } from './views/receipt.js';
+import { renderStatement } from './views/statement.js';
 import { renderComplaints } from './views/complaints.js';
 import { renderComplaint } from './views/complaint.js';
 import { renderMeterReadings } from './views/meterReadings.js';
@@ -39,13 +41,16 @@ export const routes = [
   { path: '/dashboard', title: 'Dashboard', group: 'Overview', roles: STAFF, render: renderDashboard },
   { path: '/my-work', title: 'My work', group: 'Overview', roles: ['CARETAKER'], render: renderCaretaker },
   { path: '/my-home', title: 'My home', group: 'Overview', roles: ['TENANT'], render: renderTenantHome },
+  { path: '/my-statement', title: 'My statement', group: 'Overview', roles: ['TENANT'], render: renderStatement },
   { path: '/properties', title: 'Properties', group: 'Property', roles: PROPERTY_VIEWERS, render: renderProperties },
   { path: '/properties/:id', title: 'Property', roles: PROPERTY_VIEWERS, hidden: true, render: renderProperty },
   { path: '/tenants', title: 'Tenants', group: 'Property', roles: STAFF, render: renderTenants },
+  { path: '/statements/:id', title: 'Statement', roles: STAFF, hidden: true, render: renderStatement },
   { path: '/leases', title: 'Leases', group: 'Property', roles: STAFF, render: renderLeases },
   { path: '/invoices', title: 'Invoices', group: 'Money', roles: STAFF, render: renderInvoices },
   { path: '/invoices/:id', title: 'Invoice', roles: STAFF, hidden: true, render: renderInvoice },
   { path: '/payments', title: 'Payments', group: 'Money', roles: FINANCE, render: renderPayments },
+  { path: '/receipts/:id', title: 'Receipt', roles: [...FINANCE, 'TENANT'], hidden: true, render: renderReceipt },
   { path: '/reports', title: 'Reports', group: 'Money', roles: STAFF, render: renderReports },
   { path: '/complaints', title: 'Complaints', group: 'Operations', roles: MANAGERS, render: renderComplaints },
   { path: '/complaints/:id', title: 'Complaint', roles: FIELD_STAFF, hidden: true, render: renderComplaint },

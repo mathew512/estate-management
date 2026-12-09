@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import { h, card, table, badge, field, statusLine, money, date, monthLabel } from '../ui.js';
 
 const CATEGORIES = ['PLUMBING', 'ELECTRICAL', 'WATER', 'STRUCTURAL', 'SECURITY', 'NOISE', 'CLEANING', 'OTHER'];
+const METHOD_NAME = { MPESA: 'M-Pesa', BANK: 'Bank transfer', CASH: 'Cash' };
 
 async function pay(button, invoice, status) {
   const question = 'Send an M-Pesa payment prompt for ' + money(invoice.balance) + ' to your registered phone number?';
@@ -20,7 +21,10 @@ async function pay(button, invoice, status) {
 }
 
 export async function renderTenantHome(el) {
-  const invoices = await api('GET', '/api/v1/me/invoices');
+  const [invoices, payments] = await Promise.all([
+    api('GET', '/api/v1/me/invoices'),
+    api('GET', '/api/v1/me/payments'),
+  ]);
 
   const payStatus = statusLine();
   const invoiceTable = table([
@@ -42,6 +46,15 @@ export async function renderTenantHome(el) {
         : null,
     },
   ], invoices, 'You have no invoices yet.');
+
+  const paymentTable = table([
+    { label: 'Date', render: p => date(p.paidAt) },
+    { label: 'Receipt', render: p => p.receiptNumber },
+    { label: 'For', render: p => p.propertyName + ' / ' + p.unitNumber + ', ' + monthLabel(p.periodMonth) },
+    { label: 'Method', render: p => METHOD_NAME[p.method] || p.method },
+    { label: 'Amount', align: 'right', render: p => money(p.amount) },
+    { label: '', render: p => h('a', { href: '#/receipts/' + p.id, text: 'View receipt' }) },
+  ], payments, 'No payments yet.');
 
   const complaintsBox = h('div', {});
   async function loadComplaints() {
@@ -94,7 +107,11 @@ export async function renderTenantHome(el) {
 
   el.append(
     h('h1', { text: 'My home' }),
-    card('My invoices', payStatus.el, invoiceTable),
+    card('My invoices',
+      payStatus.el,
+      invoiceTable,
+      h('p', {}, h('a', { href: '#/my-statement', text: 'View my statement' }))),
+    card('My payments', paymentTable),
     card('Report a problem', form),
     card('My reports', complaintsBox));
 }

@@ -139,3 +139,25 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #9fd2c3; border-c
 @media (max-width: 700px) { .enquiry-actions { grid-template-columns: 1fr; } }
 
 .hint { color: var(--muted); font-size: .88rem; margin: .25rem 0 .6rem; }
+
+/* ---- receipts and statements ---- */
+.paper { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 2rem; max-width: 780px; }
+.paper .org { margin-bottom: 1.2rem; }
+.paper .org h2 { margin: 0; font-size: 1.25rem; }
+.paper .org .muted { margin: .1rem 0 0; }
+.paper h1 { font-size: 1.4rem; margin: 0 0 .6rem; }
+.receipt-amount { font-size: 2rem; font-weight: 800; margin: .4rem 0 1rem; }
+.receipt-row { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.receipt-label { color: var(--muted); }
+.receipt-value { font-weight: 600; text-align: right; }
+.receipt-sub { margin: 1.4rem 0 .3rem; font-size: 1rem; }
+.small { font-size: .85rem; }
+
+@media print {
+  body { background: #fff; }
+  .sidebar, .topbar, .scrim, .no-print { display: none !important; }
+  .shell { display: block; }
+  .page { padding: 0; max-width: none; }
+  .paper { border: none; padding: 0; max-width: none; border-radius: 0; }
+  .table-wrap { overflow: visible; }
+}
