@@ -1,7 +1,7 @@
 package com.kasa.estate_management.payment.model;
 
 public enum PaymentMethod {
-    MPESA,
+    MPESA, CREDIT, DEPOSIT,
     BANK,
     CASH
 }

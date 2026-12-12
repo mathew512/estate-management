@@ -2,7 +2,7 @@ import { api } from '../api.js';
 import { h, card, table, badge, field, statusLine, money, date, monthLabel } from '../ui.js';
 
 const CATEGORIES = ['PLUMBING', 'ELECTRICAL', 'WATER', 'STRUCTURAL', 'SECURITY', 'NOISE', 'CLEANING', 'OTHER'];
-const METHOD_NAME = { MPESA: 'M-Pesa', BANK: 'Bank transfer', CASH: 'Cash' };
+const METHOD_NAME = { MPESA: 'M-Pesa', BANK: 'Bank transfer', CASH: 'Cash', CREDIT: 'Credit balance', DEPOSIT: 'Deposit' };
 
 async function pay(button, invoice, status) {
   const question = 'Send an M-Pesa payment prompt for ' + money(invoice.balance) + ' to your registered phone number?';
@@ -42,11 +42,20 @@ function paybillCard(info) {
   return card('Pay by Paybill or Till', ...parts);
 }
 
+/** Shows credit the tenant holds. Nothing is shown when there is none. */
+function creditCard(credit) {
+  if (!credit || Number(credit.balance) <= 0) return null;
+  return card('Your credit',
+    h('p', {}, 'You have ', h('strong', { text: money(credit.balance) }),
+      ' in credit. It is applied automatically to your next unpaid invoice.'));
+}
+
 export async function renderTenantHome(el) {
-  const [invoices, payments, info] = await Promise.all([
+  const [invoices, payments, info, credit] = await Promise.all([
     api('GET', '/api/v1/me/invoices'),
     api('GET', '/api/v1/me/payments'),
     api('GET', '/api/v1/me/payment-info'),
+    api('GET', '/api/v1/me/credit'),
   ]);
 
   const payStatus = statusLine();
@@ -134,6 +143,7 @@ export async function renderTenantHome(el) {
       payStatus.el,
       invoiceTable,
       h('p', {}, h('a', { href: '#/my-statement', text: 'View my statement' }))),
+    creditCard(credit),
     paybillCard(info),
     card('My payments', paymentTable),
     card('Report a problem', form),

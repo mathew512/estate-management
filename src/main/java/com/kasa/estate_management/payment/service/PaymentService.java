@@ -462,6 +462,40 @@ public class PaymentService {
         return saved;
     }
 
+    /**
+     * Pays part or all of an invoice from the tenant's credit balance. Takes only what the invoice still owes.
+     * Returns the payment that was recorded, or null if the invoice owes nothing. The credit ledger is kept by
+     * CreditService, which calls this inside its own transaction; no SMS is sent, as no new money arrived.
+     */
+    @Transactional
+    public Payment applyCreditPayment(UUID invoiceId, BigDecimal amount) {
+        Invoice invoice = invoiceRepository.findByIdForUpdate(invoiceId)
+            .orElseThrow(() -> new IllegalArgumentException("Invoice not found: " + invoiceId));
+
+        BigDecimal balance = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
+        BigDecimal portion = amount.min(balance);
+        if (portion.signum() <= 0) {
+            return null;
+        }
+
+        applyToInvoice(invoice, portion);
+
+        Payment saved = paymentRepository.save(Payment.builder()
+            .invoice(invoice)
+            .amount(portion)
+            .method(PaymentMethod.CREDIT)
+            .status(PaymentStatus.SUCCESS)
+            .paidAt(Instant.now())
+            .resultDescription("Paid from the tenant's credit balance")
+            .build());
+
+        BigDecimal remaining = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
+        auditService.record(AuditAction.PAYMENT_RECORDED, "INVOICE", invoice.getId(),
+            "Applied " + portion.toPlainString() + " from the tenant's credit balance (payment " + saved.getId()
+                + "); invoice now " + invoice.getStatus() + ", balance " + remaining.toPlainString());
+        return saved;
+    }
+
     private void applyToInvoice(Invoice invoice, BigDecimal amount) {
         BigDecimal balance = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
 

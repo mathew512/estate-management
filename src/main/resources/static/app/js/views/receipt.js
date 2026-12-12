@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { h, statusLine, money, date, monthLabel } from '../ui.js';
 
-const METHOD_NAME = { MPESA: 'M-Pesa', BANK: 'Bank transfer', CASH: 'Cash' };
+const METHOD_NAME = { MPESA: 'M-Pesa', BANK: 'Bank transfer', CASH: 'Cash', CREDIT: 'Credit balance', DEPOSIT: 'Deposit' };
 
 function row(label, value) {
   return h('div', { class: 'receipt-row' },

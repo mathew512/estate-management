@@ -199,6 +199,8 @@ public class StatementService {
             case MPESA -> "M-Pesa";
             case BANK -> "Bank transfer";
             case CASH -> "Cash";
+            case CREDIT -> "Credit balance";
+            case DEPOSIT -> "Deposit";
             default -> method.name();
         };
     }

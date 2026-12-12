@@ -5,8 +5,8 @@ const SHOW = [
   ['ATTENTION', 'Needs attention'], ['ALL', 'All payments'], ['SUCCESS', 'Successful'],
   ['PENDING', 'Waiting for M-Pesa'], ['FAILED', 'Failed'],
 ];
-const METHODS = [['ALL', 'Any method'], ['MPESA', 'M-Pesa'], ['BANK', 'Bank'], ['CASH', 'Cash']];
-const METHOD_NAME = { MPESA: 'M-Pesa', BANK: 'Bank', CASH: 'Cash' };
+const METHODS = [['ALL', 'Any method'], ['MPESA', 'M-Pesa'], ['BANK', 'Bank'], ['CASH', 'Cash'], ['CREDIT', 'Credit balance'], ['DEPOSIT', 'Deposit']];
+const METHOD_NAME = { MPESA: 'M-Pesa', BANK: 'Bank', CASH: 'Cash', CREDIT: 'Credit balance', DEPOSIT: 'Deposit' };
 const PAGE = 50;
 
 const waitingForMpesa = p => p.method === 'MPESA' && p.status === 'PENDING';

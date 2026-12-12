@@ -74,6 +74,7 @@ export async function renderPaybill(el, user) {
     const hint = h('p', { class: 'hint' });
     const apply = h('button', { class: 'btn btn-primary', type: 'button', text: 'Apply to this invoice' });
     const handled = h('button', { class: 'btn', type: 'button', text: 'Mark as handled outside the system' });
+    const hold = h('button', { class: 'btn', type: 'button', text: 'Hold as credit for the tenant' });
     const cancel = h('button', { class: 'btn btn-link', type: 'button', text: 'Cancel', onclick: () => panel.replaceChildren() });
     let invoices = [];
     let tseq = 0;
@@ -143,6 +144,26 @@ export async function renderPaybill(el, user) {
       }
     });
 
+    hold.addEventListener('click', async () => {
+      if (!window.confirm('Hold ' + money(unapplied) + ' as credit for this tenant? It pays their unpaid invoices automatically.')) return;
+      apply.disabled = true;
+      handled.disabled = true;
+      hold.disabled = true;
+      status.clear();
+      try {
+        const chosen = p.tenantId || tenantSelect.value || null;
+        const result = await api('POST', '/api/v1/payments/credit/c2b/' + p.id, { tenantId: chosen, note: note.value.trim() || null });
+        panel.replaceChildren();
+        listStatus.ok(money(unapplied) + ' held as credit' + (Number(result.applied) > 0 ? ', and ' + money(result.applied) + ' was applied to unpaid invoices' : '') + '.');
+        await load();
+      } catch (err) {
+        status.fail(err.message);
+        handled.disabled = false;
+        hold.disabled = false;
+        check();
+      }
+    });
+
     handled.addEventListener('click', async () => {
       if (!note.value.trim()) {
         status.fail('Write a note first, for example "Refunded to the payer on 12 Dec".');
@@ -175,7 +196,7 @@ export async function renderPaybill(el, user) {
       hint,
       field('Note (required if handled outside the system)', note),
       status.el,
-      h('div', { class: 'actions' }, apply, handled, cancel)));
+      h('div', { class: 'actions' }, apply, hold, handled, cancel)));
     panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     loadTenants().catch(err => status.fail(err.message));
   }
