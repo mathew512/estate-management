@@ -32,6 +32,7 @@ public class DirectoryDtos {
         LocalDate startDate,
         LocalDate endDate,
         BigDecimal monthlyRent,
-        BigDecimal depositAmount
+        BigDecimal depositAmount,
+        String paymentCode
     ) {}
 }

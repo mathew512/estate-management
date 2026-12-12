@@ -20,10 +20,33 @@ async function pay(button, invoice, status) {
   }
 }
 
+/** How to pay by Paybill or Till. Shown only when the business has set its numbers up. */
+function paybillCard(info) {
+  if (!info.paybillNumber && !info.tillNumber) return null;
+
+  const parts = [];
+  if (info.paybillNumber && info.accounts.length > 0) {
+    parts.push(
+      h('p', {}, 'Open M-Pesa, choose ', h('strong', { text: 'Lipa na M-Pesa, then Pay Bill' }), '. Business number: ',
+        h('strong', { text: info.paybillNumber }), '. For the account number, use the payment code for your home:'),
+      table([
+        { label: 'Home', render: a => a.property + ' / ' + a.unit },
+        { label: 'Account number', render: a => h('strong', { text: a.code }) },
+      ], info.accounts));
+  }
+  if (info.tillNumber) {
+    parts.push(h('p', {}, 'Or choose ', h('strong', { text: 'Lipa na M-Pesa, then Buy Goods and Services' }),
+      ' and use Till number ', h('strong', { text: info.tillNumber }), '. Pay from the phone number we have on file for you.'));
+  }
+  parts.push(h('p', { class: 'hint', text: 'Payments by Paybill are applied to your oldest unpaid invoice first, and you are sent a receipt by SMS.' }));
+  return card('Pay by Paybill or Till', ...parts);
+}
+
 export async function renderTenantHome(el) {
-  const [invoices, payments] = await Promise.all([
+  const [invoices, payments, info] = await Promise.all([
     api('GET', '/api/v1/me/invoices'),
     api('GET', '/api/v1/me/payments'),
+    api('GET', '/api/v1/me/payment-info'),
   ]);
 
   const payStatus = statusLine();
@@ -111,6 +134,7 @@ export async function renderTenantHome(el) {
       payStatus.el,
       invoiceTable,
       h('p', {}, h('a', { href: '#/my-statement', text: 'View my statement' }))),
+    paybillCard(info),
     card('My payments', paymentTable),
     card('Report a problem', form),
     card('My reports', complaintsBox));

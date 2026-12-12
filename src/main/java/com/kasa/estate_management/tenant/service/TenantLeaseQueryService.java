@@ -44,7 +44,8 @@ public class TenantLeaseQueryService {
         rs.getObject("start_date", LocalDate.class),
         rs.getObject("end_date", LocalDate.class),
         rs.getBigDecimal("monthly_rent"),
-        rs.getBigDecimal("deposit_amount"));
+        rs.getBigDecimal("deposit_amount"),
+        rs.getString("payment_code"));
 
     private final JdbcClient jdbc;
 
@@ -78,7 +79,7 @@ public class TenantLeaseQueryService {
     @Transactional(readOnly = true)
     public Page<LeaseListItem> leases(LeaseStatus status, Paging paging) {
         StringBuilder sql = new StringBuilder("""
-            SELECT l.id, l.status, l.start_date, l.end_date, l.monthly_rent, l.deposit_amount,
+            SELECT l.id, l.status, l.start_date, l.end_date, l.monthly_rent, l.deposit_amount, l.payment_code,
                    p.id AS property_id, p.name AS property_name, u.id AS unit_id, u.unit_number,
                    t.id AS tenant_id, t.full_name AS tenant_name
             FROM leases l

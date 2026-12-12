@@ -34,6 +34,10 @@ public class SecurityConfig {
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 // Public
+                // Paybill and Till confirmations from Safaricom; the secret in the address protects them
+                .requestMatchers(HttpMethod.POST, "/api/v1/c2b/**").permitAll()
+                // Registering addresses with Safaricom and simulating payments: administrators only
+                .requestMatchers("/api/v1/payments/c2b/register-urls", "/api/v1/payments/c2b/simulate").hasRole("ADMIN")
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/password-reset/**").permitAll()

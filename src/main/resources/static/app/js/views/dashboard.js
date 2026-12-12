@@ -16,24 +16,32 @@ function greeting() {
 }
 
 export async function renderDashboard(el, user) {
-  const [summary, arrears, attention] = await Promise.all([
+  const finance = PAYMENT_ROLES.includes(user.role);
+  const [summary, arrears, attention, waiting] = await Promise.all([
     api('GET', '/api/v1/reports/summary'),
     api('GET', '/api/v1/reports/arrears'),
-    PAYMENT_ROLES.includes(user.role)
-      ? api('GET', '/api/v1/payments/ledger/attention-count')
-      : Promise.resolve(null),
+    finance ? api('GET', '/api/v1/payments/ledger/attention-count') : Promise.resolve(null),
+    finance ? api('GET', '/api/v1/payments/c2b/attention-count') : Promise.resolve(null),
   ]);
   const first = (user.fullName || '').split(' ')[0];
+
+  const notices = [];
+  if (attention && attention.count > 0) {
+    notices.push(h('p', {},
+      h('strong', { text: attention.count + (attention.count === 1 ? ' payment needs' : ' payments need') + ' attention. ' }),
+      h('a', { href: '#/payments', text: 'Review them' })));
+  }
+  if (waiting && waiting.count > 0) {
+    notices.push(h('p', {},
+      h('strong', { text: waiting.count + (waiting.count === 1 ? ' Paybill or Till payment is' : ' Paybill or Till payments are') + ' waiting to be matched. ' }),
+      h('a', { href: '#/paybill', text: 'Review them' })));
+  }
 
   el.append(
     h('div', { class: 'page-head' },
       h('h1', { text: greeting() + (first ? ', ' + first : '') }),
       h('p', { class: 'muted', text: 'Figures as of ' + date(summary.asOf) })),
-    attention && attention.count > 0
-      ? card(null, h('p', {},
-          h('strong', { text: attention.count + (attention.count === 1 ? ' payment needs' : ' payments need') + ' attention. ' }),
-          h('a', { href: '#/payments', text: 'Review them' })))
-      : null,
+    notices.length ? card(null, ...notices) : null,
     h('div', { class: 'quick' },
       (QUICK[user.role] || []).map(([label, href]) => h('a', { class: 'btn', href, text: label }))),
     h('div', { class: 'stats' },

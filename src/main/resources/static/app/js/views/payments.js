@@ -48,6 +48,10 @@ function detailText(p) {
 
 export async function renderPayments(el) {
   const counts = await api('GET', '/api/v1/payments/ledger/attention-count');
+  const c2b = await api('GET', '/api/v1/payments/c2b/attention-count');
+  const c2bNotice = c2b.count > 0
+    ? card(null, h('p', {}, h('strong', { text: c2b.count + (c2b.count === 1 ? ' Paybill or Till payment needs' : ' Paybill or Till payments need') + ' matching. ' }), h('a', { href: '#/paybill', text: 'Review them' })))
+    : null;
 
   const show = h('select', {}, SHOW.map(([value, label]) => h('option', { value, text: label })));
   show.value = counts.count > 0 ? 'ATTENTION' : 'ALL';
@@ -234,6 +238,7 @@ export async function renderPayments(el) {
   el.append(
     h('h1', { text: 'Payments' }),
     h('p', { class: 'muted', text: 'Every payment received. Money that arrives but cannot be applied automatically waits under "Needs attention" until someone decides where it belongs. M-Pesa prompts with no answer are checked with Safaricom every few minutes.' }),
+    c2bNotice,
     panel,
     card(null,
       h('div', { class: 'toolbar' },

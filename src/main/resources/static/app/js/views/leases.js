@@ -54,6 +54,7 @@ export async function renderLeases(el, user) {
     const columns = [
       { label: 'Unit', render: l => h('a', { href: '#/properties/' + l.propertyId, text: l.propertyName + ' / ' + l.unitNumber }) },
       { label: 'Tenant', render: l => l.tenantName },
+      { label: 'Payment code', render: l => l.paymentCode || '-' },
       { label: 'Rent', align: 'right', render: l => money(l.monthlyRent) },
       { label: 'Deposit', align: 'right', render: l => money(l.depositAmount) },
       { label: 'Started', render: l => date(l.startDate) },

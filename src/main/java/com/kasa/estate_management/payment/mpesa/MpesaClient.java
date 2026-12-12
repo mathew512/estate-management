@@ -38,8 +38,10 @@ public class MpesaClient {
 
     private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private static final ZoneId NAIROBI = ZoneId.of("Africa/Nairobi");
+    private static final String NOT_CONFIGURED = "M-Pesa is not configured: set the MPESA_* environment variables";
 
     private final RestClient restClient;
+    private final String baseUrl;
     private final String consumerKey;
     private final String consumerSecret;
     private final String shortcode;
@@ -59,6 +61,7 @@ public class MpesaClient {
         @Value("${mpesa.callback-url:}") String callbackUrl
     ) {
         this.restClient = RestClient.builder().baseUrl(baseUrl).build();
+        this.baseUrl = baseUrl;
         this.consumerKey = consumerKey;
         this.consumerSecret = consumerSecret;
         this.shortcode = shortcode;
@@ -71,9 +74,14 @@ public class MpesaClient {
         return !consumerKey.isBlank() && !consumerSecret.isBlank() && !passkey.isBlank();
     }
 
+    /** True when pointed at Safaricom's test system, where payments can be simulated. */
+    public boolean isSandbox() {
+        return baseUrl.contains("sandbox");
+    }
+
     public StkPushResult stkPush(String phoneNumber, BigDecimal amount, String accountReference, String description) {
         if (consumerKey.isBlank() || consumerSecret.isBlank() || passkey.isBlank() || callbackUrl.isBlank()) {
-            throw new IllegalStateException("M-Pesa is not configured: set the MPESA_* environment variables");
+            throw new IllegalStateException(NOT_CONFIGURED);
         }
         if (amount.stripTrailingZeros().scale() > 0) {
             throw new IllegalArgumentException("M-Pesa amounts must be whole shillings");
@@ -123,7 +131,7 @@ public class MpesaClient {
      */
     public StkQueryResult stkQuery(String checkoutRequestId) {
         if (!isConfigured()) {
-            throw new IllegalStateException("M-Pesa is not configured: set the MPESA_* environment variables");
+            throw new IllegalStateException(NOT_CONFIGURED);
         }
 
         String timestamp = LocalDateTime.now(NAIROBI).format(TIMESTAMP_FORMAT);
@@ -150,6 +158,66 @@ public class MpesaClient {
                 return new StkQueryResult(checkoutRequestId, null, "The transaction is being processed", true);
             }
             throw new IllegalStateException("M-Pesa status query failed (HTTP " + e.getStatusCode().value() + ")");
+        }
+    }
+
+    /**
+     * Tells Safaricom where to send Paybill and Till confirmations. The shortcode is the Paybill or Till number.
+     * Returns Safaricom's own description of the outcome.
+     */
+    public String registerC2bUrls(String c2bShortcode, String confirmationUrl, String validationUrl) {
+        if (!isConfigured()) {
+            throw new IllegalStateException(NOT_CONFIGURED);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ShortCode", c2bShortcode);
+        body.put("ResponseType", "Completed");
+        body.put("ConfirmationURL", confirmationUrl);
+        body.put("ValidationURL", validationUrl);
+        return post("/mpesa/c2b/v2/registerurl", body);
+    }
+
+    /** Sandbox only: makes Safaricom's test system send us a Paybill or Till payment. */
+    public String simulateC2b(String c2bShortcode, boolean till, BigDecimal amount, String msisdn, String billRef) {
+        if (!isConfigured()) {
+            throw new IllegalStateException(NOT_CONFIGURED);
+        }
+        if (!isSandbox()) {
+            throw new IllegalStateException("Payments can only be simulated in the Safaricom sandbox");
+        }
+        if (amount.stripTrailingZeros().scale() > 0) {
+            throw new IllegalArgumentException("M-Pesa amounts must be whole shillings");
+        }
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ShortCode", c2bShortcode);
+        body.put("CommandID", till ? "CustomerBuyGoodsOnline" : "CustomerPayBillOnline");
+        body.put("Amount", amount.intValueExact());
+        body.put("Msisdn", normalizePhone(msisdn));
+        body.put("BillRefNumber", billRef == null ? "" : billRef);
+        return post("/mpesa/c2b/v1/simulate", body);
+    }
+
+    private String post(String path, Map<String, Object> body) {
+        try {
+            Map<String, Object> response = restClient.post()
+                .uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + getAccessToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(new ParameterizedTypeReference<Map<String, Object>>() {});
+            if (response == null) {
+                throw new IllegalStateException("Empty response from M-Pesa");
+            }
+            Object description = response.get("ResponseDescription");
+            return description == null ? String.valueOf(response) : String.valueOf(description);
+        } catch (RestClientResponseException e) {
+            String detail = e.getResponseBodyAsString();
+            if (detail != null && detail.length() > 200) {
+                detail = detail.substring(0, 200);
+            }
+            throw new IllegalStateException("M-Pesa rejected the request (HTTP " + e.getStatusCode().value() + "): " + detail);
         }
     }
 

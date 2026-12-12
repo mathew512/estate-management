@@ -424,6 +424,44 @@ public class PaymentService {
             .orElseThrow(() -> new IllegalArgumentException("Payment not found: " + paymentId));
     }
 
+    /**
+     * Applies money that arrived on its own (a Paybill or Till payment) to one invoice. In strict mode the whole
+     * amount must fit what the invoice owes; otherwise only what it still owes is taken. Returns the payment that
+     * was recorded, or null if the invoice owes nothing (and strict is off).
+     */
+    @Transactional
+    public Payment applyExternalPayment(UUID invoiceId, BigDecimal amount, String reference, boolean strict) {
+        Invoice invoice = invoiceRepository.findByIdForUpdate(invoiceId)
+            .orElseThrow(() -> new IllegalArgumentException("Invoice not found: " + invoiceId));
+
+        BigDecimal balance = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
+        BigDecimal portion = strict ? amount : amount.min(balance);
+        if (!strict && portion.signum() <= 0) {
+            return null;
+        }
+
+        applyToInvoice(invoice, portion); // in strict mode this refuses an amount larger than the balance
+
+        Payment saved = paymentRepository.save(Payment.builder()
+            .invoice(invoice)
+            .amount(portion)
+            .method(PaymentMethod.MPESA)
+            .status(PaymentStatus.SUCCESS)
+            .reference(shorten(reference, 100))
+            .paidAt(Instant.now())
+            .resultDescription("Received by Paybill or Till")
+            .build());
+
+        BigDecimal remaining = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
+        auditService.record(AuditAction.PAYMENT_RECORDED, "INVOICE", invoice.getId(),
+            "Recorded M-Pesa Paybill/Till payment " + saved.getId() + " of " + portion.toPlainString()
+                + " (ref " + shorten(reference, 60) + "); invoice now " + invoice.getStatus()
+                + ", balance " + remaining.toPlainString());
+
+        tenantNotifier.paymentReceived(saved, invoice);
+        return saved;
+    }
+
     private void applyToInvoice(Invoice invoice, BigDecimal amount) {
         BigDecimal balance = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
 

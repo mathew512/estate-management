@@ -9,6 +9,7 @@ import { renderInvoices } from './views/invoices.js';
 import { renderInvoice } from './views/invoice.js';
 import { renderPayments } from './views/payments.js';
 import { renderReceipt } from './views/receipt.js';
+import { renderPaybill } from './views/paybill.js';
 import { renderStatement } from './views/statement.js';
 import { renderComplaints } from './views/complaints.js';
 import { renderComplaint } from './views/complaint.js';
@@ -50,6 +51,7 @@ export const routes = [
   { path: '/invoices', title: 'Invoices', group: 'Money', roles: STAFF, render: renderInvoices },
   { path: '/invoices/:id', title: 'Invoice', roles: STAFF, hidden: true, render: renderInvoice },
   { path: '/payments', title: 'Payments', group: 'Money', roles: FINANCE, render: renderPayments },
+  { path: '/paybill', title: 'Paybill and Till', group: 'Money', roles: FINANCE, render: renderPaybill },
   { path: '/receipts/:id', title: 'Receipt', roles: [...FINANCE, 'TENANT'], hidden: true, render: renderReceipt },
   { path: '/reports', title: 'Reports', group: 'Money', roles: STAFF, render: renderReports },
   { path: '/complaints', title: 'Complaints', group: 'Operations', roles: MANAGERS, render: renderComplaints },
