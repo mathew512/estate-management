@@ -496,6 +496,40 @@ public class PaymentService {
         return saved;
     }
 
+    /**
+     * Pays part or all of an invoice from a lease's deposit. Takes only what the invoice still owes. Returns the
+     * payment that was recorded, or null if the invoice owes nothing. The deposit ledger is kept by DepositService,
+     * which calls this inside its own transaction.
+     */
+    @Transactional
+    public Payment applyDepositPayment(UUID invoiceId, BigDecimal amount) {
+        Invoice invoice = invoiceRepository.findByIdForUpdate(invoiceId)
+            .orElseThrow(() -> new IllegalArgumentException("Invoice not found: " + invoiceId));
+
+        BigDecimal balance = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
+        BigDecimal portion = amount.min(balance);
+        if (portion.signum() <= 0) {
+            return null;
+        }
+
+        applyToInvoice(invoice, portion);
+
+        Payment saved = paymentRepository.save(Payment.builder()
+            .invoice(invoice)
+            .amount(portion)
+            .method(PaymentMethod.DEPOSIT)
+            .status(PaymentStatus.SUCCESS)
+            .paidAt(Instant.now())
+            .resultDescription("Paid from the lease deposit")
+            .build());
+
+        BigDecimal remaining = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
+        auditService.record(AuditAction.PAYMENT_RECORDED, "INVOICE", invoice.getId(),
+            "Applied " + portion.toPlainString() + " from the lease deposit (payment " + saved.getId()
+                + "); invoice now " + invoice.getStatus() + ", balance " + remaining.toPlainString());
+        return saved;
+    }
+
     private void applyToInvoice(Invoice invoice, BigDecimal amount) {
         BigDecimal balance = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
 

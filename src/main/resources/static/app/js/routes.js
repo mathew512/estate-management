@@ -11,6 +11,9 @@ import { renderPayments } from './views/payments.js';
 import { renderReceipt } from './views/receipt.js';
 import { renderPaybill } from './views/paybill.js';
 import { renderCredit } from './views/credit.js';
+import { renderDeposits } from './views/deposits.js';
+import { renderDeposit } from './views/deposit.js';
+import { renderMyDeposit } from './views/myDeposit.js';
 import { renderStatement } from './views/statement.js';
 import { renderComplaints } from './views/complaints.js';
 import { renderComplaint } from './views/complaint.js';
@@ -44,6 +47,7 @@ export const routes = [
   { path: '/my-work', title: 'My work', group: 'Overview', roles: ['CARETAKER'], render: renderCaretaker },
   { path: '/my-home', title: 'My home', group: 'Overview', roles: ['TENANT'], render: renderTenantHome },
   { path: '/my-statement', title: 'My statement', group: 'Overview', roles: ['TENANT'], render: renderStatement },
+  { path: '/my-deposit', title: 'My deposit', group: 'Overview', roles: ['TENANT'], render: renderMyDeposit },
   { path: '/properties', title: 'Properties', group: 'Property', roles: PROPERTY_VIEWERS, render: renderProperties },
   { path: '/properties/:id', title: 'Property', roles: PROPERTY_VIEWERS, hidden: true, render: renderProperty },
   { path: '/tenants', title: 'Tenants', group: 'Property', roles: STAFF, render: renderTenants },
@@ -54,6 +58,8 @@ export const routes = [
   { path: '/payments', title: 'Payments', group: 'Money', roles: FINANCE, render: renderPayments },
   { path: '/paybill', title: 'Paybill and Till', group: 'Money', roles: FINANCE, render: renderPaybill },
   { path: '/credit', title: 'Tenant credit', group: 'Money', roles: FINANCE, render: renderCredit },
+  { path: '/deposits', title: 'Deposits', group: 'Money', roles: FINANCE, render: renderDeposits },
+  { path: '/deposits/:id', title: 'Deposit', roles: [...FINANCE, 'TENANT'], hidden: true, render: renderDeposit },
   { path: '/receipts/:id', title: 'Receipt', roles: [...FINANCE, 'TENANT'], hidden: true, render: renderReceipt },
   { path: '/reports', title: 'Reports', group: 'Money', roles: STAFF, render: renderReports },
   { path: '/complaints', title: 'Complaints', group: 'Operations', roles: MANAGERS, render: renderComplaints },
