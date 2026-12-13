@@ -161,3 +161,13 @@ fieldset.choices input, .check input { width: auto; margin-right: .5rem; }
 .gallery-thumb { flex: 0 0 auto; padding: 0; border: 2px solid transparent; border-radius: 6px; background: none; cursor: pointer; }
 .gallery-thumb.active { border-color: #f2b84b; }
 .gallery-thumb img { height: 56px; width: auto; display: block; border-radius: 4px; }
+
+/* ---- footer ---- */
+.footer-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 2rem; padding-bottom: 1.5rem; }
+.site-footer h3 { margin: 0 0 .7rem; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.footer-list { list-style: none; margin: 0; padding: 0; }
+.footer-list li { margin: .35rem 0; }
+.footer-brand p { margin: .6rem 0 0; opacity: .85; }
+.footer-bottom { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255, 255, 255, .2); padding-top: 1rem; font-size: .88rem; }
+.footer-bottom p { margin: 0; }
+@media (max-width: 760px) { .footer-grid { grid-template-columns: 1fr; gap: 1.4rem; } }
