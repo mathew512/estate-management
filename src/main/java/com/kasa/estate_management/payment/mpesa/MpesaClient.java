@@ -48,6 +48,9 @@ public class MpesaClient {
     private final String passkey;
     private final String callbackUrl;
 
+    @Value("${mpesa.c2b-version:v2}")
+    private String c2bVersion = "v2";
+
     private final Object tokenLock = new Object();
     private String cachedToken;
     private Instant tokenExpiry = Instant.EPOCH;
@@ -174,7 +177,7 @@ public class MpesaClient {
         body.put("ResponseType", "Completed");
         body.put("ConfirmationURL", confirmationUrl);
         body.put("ValidationURL", validationUrl);
-        return post("/mpesa/c2b/v2/registerurl", body);
+        return post(c2bPath(c2bVersion, "registerurl"), body);
     }
 
     /** Sandbox only: makes Safaricom's test system send us a Paybill or Till payment. */
@@ -195,7 +198,7 @@ public class MpesaClient {
         body.put("Amount", amount.intValueExact());
         body.put("Msisdn", normalizePhone(msisdn));
         body.put("BillRefNumber", billRef == null ? "" : billRef);
-        return post("/mpesa/c2b/v1/simulate", body);
+        return post(c2bPath(c2bVersion, "simulate"), body);
     }
 
     private String post(String path, Map<String, Object> body) {
@@ -217,8 +220,28 @@ public class MpesaClient {
             if (detail != null && detail.length() > 200) {
                 detail = detail.substring(0, 200);
             }
-            throw new IllegalStateException("M-Pesa rejected the request (HTTP " + e.getStatusCode().value() + "): " + detail);
+            throw new IllegalStateException(explain(e.getStatusCode().value(), detail));
         }
+    }
+
+    /** The Daraja address for a C2B call. Only v1 and v2 exist; anything else means v2. */
+    static String c2bPath(String version, String call) {
+        String chosen = "v1".equalsIgnoreCase(version == null ? "" : version.trim()) ? "v1" : "v2";
+        return "/mpesa/c2b/" + chosen + "/" + call;
+    }
+
+    /** Safaricom's errors in plain words, so that the person using the screen knows what to check. */
+    static String explain(int status, String detail) {
+        String text = detail == null ? "" : detail.replaceAll("\\s+", " ").trim();
+        if (text.contains("500.003.1001")) {
+            return "Safaricom answered that its service is unreachable (500.003.1001). This is Safaricom's own message. "
+                + "In the sandbox it usually means their test system is unwell, or that the Daraja app does not have the "
+                + "C2B product or this shortcode. Try again in a while, and check the app's products on the Daraja portal.";
+        }
+        if (status == 401 || status == 403 || text.contains("Invalid Access Token")) {
+            return "Safaricom refused the keys (HTTP " + status + "). Check the consumer key and secret in the settings.";
+        }
+        return "M-Pesa rejected the request (HTTP " + status + "): " + (text.length() > 200 ? text.substring(0, 200) : text);
     }
 
     static StkQueryResult toQueryResult(String checkoutRequestId, Map<String, Object> response) {
