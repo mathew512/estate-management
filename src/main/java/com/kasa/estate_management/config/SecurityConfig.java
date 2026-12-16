@@ -35,6 +35,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Public
                 // Paybill and Till confirmations from Safaricom; the secret in the address protects them
+                // The website's visitor accounts: their own token, never any staff data
+                .requestMatchers("/api/v1/site/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/c2b/**").permitAll()
                 // Registering addresses with Safaricom and simulating payments: administrators only
                 .requestMatchers("/api/v1/payments/c2b/register-urls", "/api/v1/payments/c2b/simulate").hasRole("ADMIN")
@@ -44,7 +46,7 @@ public class SecurityConfig {
 
                 // The public website and the staff app's own files (HTML, CSS and JavaScript hold no data, the API does)
                 .requestMatchers(HttpMethod.GET,
-                    "/", "/index.html", "/units.html", "/contact.html", "/privacy.html", "/robots.txt",
+                    "/", "/index.html", "/units.html", "/contact.html", "/privacy.html", "/account.html", "/robots.txt",
                     "/favicon.ico", "/site/**",
                     "/app", "/app/", "/app/index.html", "/app/css/**", "/app/js/**").permitAll()
 

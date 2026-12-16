@@ -1,4 +1,5 @@
 import { h, money } from './dom.js';
+import { enquireHref, enquireLabel } from './siteauth.js';
 
 const grid = document.getElementById('results');
 const propertyFilter = document.getElementById('property');
@@ -46,7 +47,7 @@ function openGallery(unit, start, opener) {
       h('div', { class: 'gallery-bar' },
         h('span', { class: 'gallery-title', text: unit.propertyName + ' \u00B7 Unit ' + unit.unitNumber + ' \u00B7 ' + money(unit.monthlyRent) }),
         counter,
-        h('a', { class: 'btn btn-primary btn-small', href: '/contact.html?unit=' + encodeURIComponent(unit.id), text: 'Enquire about this home' })),
+        h('a', { class: 'btn btn-primary btn-small', href: enquireHref(unit.id), text: enquireLabel() })),
       strip));
 
   overlay.addEventListener('click', event => { if (event.target === overlay && closeCurrent) closeCurrent(); });
@@ -106,7 +107,7 @@ function tile(unit) {
       facts.length ? h('p', { class: 'facts', text: facts.join(' \u00B7 ') }) : null,
       unit.description ? h('p', { class: 'desc', text: unit.description }) : null,
       h('p', { class: 'rent', text: money(unit.monthlyRent) + ' a month' }),
-      h('a', { class: 'btn btn-primary', href: '/contact.html?unit=' + encodeURIComponent(unit.id), text: 'Enquire about this home' })));
+      h('a', { class: 'btn btn-primary', href: enquireHref(unit.id), text: enquireLabel() })));
 }
 
 function render() {

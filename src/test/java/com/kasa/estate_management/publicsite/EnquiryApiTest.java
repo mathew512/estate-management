@@ -34,7 +34,7 @@ class EnquiryApiTest extends ApiTestSupport {
         assertThat(found.body())
             .contains(name)
             .contains("\"status\":\"NEW\"")
-            .contains("\"kind\":\"RENT\"")
+            .contains("\"kind\":\"MANAGEMENT\"")
             .contains("\"unitLabel\":\"" + property.getName() + " / E1\"")
             .contains("\"handledBy\":null");
 
@@ -147,7 +147,7 @@ class EnquiryApiTest extends ApiTestSupport {
     private Response enquire(String name, UUID unitId) {
         String unit = unitId == null ? "" : ",\"unitId\":\"" + unitId + "\"";
         return api().send("POST", "/api/v1/public/enquiries", null,
-            "{\"kind\":\"RENT\",\"fullName\":\"" + name + "\",\"phoneNumber\":\"0712345678\","
+            "{\"kind\":\"MANAGEMENT\",\"fullName\":\"" + name + "\",\"phoneNumber\":\"0712345678\","
                 + "\"message\":\"Is it still available?\",\"consent\":true,\"website\":\"\"" + unit + "}");
     }
 

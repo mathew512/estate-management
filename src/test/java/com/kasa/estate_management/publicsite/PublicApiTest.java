@@ -81,7 +81,7 @@ class PublicApiTest extends ApiTestSupport {
         String name = "Enquirer " + shortId();
 
         Response response = api().send("POST", "/api/v1/public/enquiries", null,
-            json("RENT", name, "0712345678", "visitor@example.com", MESSAGE, null, "true", ""));
+            json("MANAGEMENT", name, "0712345678", "visitor@example.com", MESSAGE, null, "true", ""));
 
         assertThat(response.status()).isEqualTo(202);
         assertThat(response.body()).contains("Thank you");
@@ -125,7 +125,7 @@ class PublicApiTest extends ApiTestSupport {
         String name = "Robot " + shortId();
 
         Response response = api().send("POST", "/api/v1/public/enquiries", null,
-            json("RENT", name, "0712345678", null, MESSAGE, null, "true", "http://spam.example"));
+            json("MANAGEMENT", name, "0712345678", null, MESSAGE, null, "true", "http://spam.example"));
 
         assertThat(response.status()).isEqualTo(202);
         assertThat(count("SELECT count(*) FROM enquiries WHERE full_name = :n", name, null)).isZero();
@@ -137,12 +137,12 @@ class PublicApiTest extends ApiTestSupport {
         String longMessage = "x".repeat(2001);
 
         String[] bodies = {
-            json("RENT", name, "0712345678", null, MESSAGE, null, null, ""),        // no consent
-            json("RENT", name, "0712345678", null, MESSAGE, null, "false", ""),     // consent refused
-            json("RENT", name, "abc", null, MESSAGE, null, "true", ""),             // not a phone number
-            json("RENT", name, "0712345678", "not-an-email", MESSAGE, null, "true", ""),
-            json("RENT", name, "0712345678", null, "", null, "true", ""),           // empty message
-            json("RENT", name, "0712345678", null, longMessage, null, "true", ""),  // too long
+            json("MANAGEMENT", name, "0712345678", null, MESSAGE, null, null, ""),        // no consent
+            json("MANAGEMENT", name, "0712345678", null, MESSAGE, null, "false", ""),     // consent refused
+            json("MANAGEMENT", name, "abc", null, MESSAGE, null, "true", ""),             // not a phone number
+            json("MANAGEMENT", name, "0712345678", "not-an-email", MESSAGE, null, "true", ""),
+            json("MANAGEMENT", name, "0712345678", null, "", null, "true", ""),           // empty message
+            json("MANAGEMENT", name, "0712345678", null, longMessage, null, "true", ""),  // too long
             json(null, name, "0712345678", null, MESSAGE, null, "true", ""),        // no type
             json("BANANA", name, "0712345678", null, MESSAGE, null, "true", ""),    // unknown type
         };
@@ -156,7 +156,7 @@ class PublicApiTest extends ApiTestSupport {
 
     private void enquire(String name, UUID unitId) {
         Response response = api().send("POST", "/api/v1/public/enquiries", null,
-            json("RENT", name, "0712345678", null, MESSAGE, unitId, "true", ""));
+            json("MANAGEMENT", name, "0712345678", null, MESSAGE, unitId, "true", ""));
         assertThat(response.status()).isEqualTo(202);
     }
 

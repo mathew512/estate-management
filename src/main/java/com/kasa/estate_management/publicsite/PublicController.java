@@ -1,8 +1,10 @@
 package com.kasa.estate_management.publicsite;
 
+import com.kasa.estate_management.publicsite.PublicDtos.EnquiryKind;
 import com.kasa.estate_management.publicsite.PublicDtos.EnquiryRequest;
 import com.kasa.estate_management.publicsite.PublicDtos.PublicUnit;
 import com.kasa.estate_management.security.RateLimitService;
+import com.kasa.estate_management.siteaccount.SiteAuthException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -48,6 +50,10 @@ public class PublicController {
             .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    /**
+     * Messages from people who are not signed in: landlords and general questions. Enquiring about renting a home
+     * needs a website account, so those go to /api/v1/site/enquiries instead.
+     */
     @PostMapping("/enquiries")
     public ResponseEntity<Map<String, String>> enquire(@Valid @RequestBody EnquiryRequest request,
                                                        HttpServletRequest httpRequest) {
@@ -57,8 +63,11 @@ public class PublicController {
         if (request.website() != null && !request.website().isBlank()) {
             return ResponseEntity.accepted().body(ACCEPTED);
         }
+        if (request.kind() == EnquiryKind.RENT) {
+            throw new SiteAuthException("Please create an account or sign in to enquire about a home.");
+        }
 
-        publicService.submitEnquiry(request);
+        publicService.submitEnquiry(request, null);
         return ResponseEntity.accepted().body(ACCEPTED);
     }
 }

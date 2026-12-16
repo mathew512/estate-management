@@ -171,3 +171,17 @@ fieldset.choices input, .check input { width: auto; margin-right: .5rem; }
 .footer-bottom { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255, 255, 255, .2); padding-top: 1rem; font-size: .88rem; }
 .footer-bottom p { margin: 0; }
 @media (max-width: 760px) { .footer-grid { grid-template-columns: 1fr; gap: 1.4rem; } }
+
+/* ---- menu button, footer links and the account page ---- */
+.menu .login { background: var(--brand); color: #fff; border: 0; border-radius: 999px; padding: .5rem 1.15rem; font-weight: 600; box-shadow: 0 4px 12px rgba(29, 107, 87, .25); transition: background .15s ease, transform .15s ease; }
+.menu .login:hover { background: var(--brand-dark); color: #fff; transform: translateY(-1px); }
+.site-footer a { text-decoration: none; }
+.site-footer a:hover { color: #f2b84b; }
+.tabs { display: flex; gap: .5rem; margin: 1rem 0 1.2rem; }
+.tab { font: inherit; font-weight: 600; border: 1px solid var(--line); background: #fff; color: var(--fg); padding: .55rem 1.1rem; border-radius: 999px; cursor: pointer; }
+.tab.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+.account-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 1.4rem; }
+.account-card h2 { margin-top: 0; }
+.hint { color: var(--muted); font-size: .9rem; margin: -.4rem 0 1rem; }
+details.danger { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+details.danger summary { cursor: pointer; font-weight: 600; }

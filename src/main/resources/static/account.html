@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'">
+  <title>Your account - Kasa Estate</title>
+  <link rel="icon" type="image/svg+xml" href="/site/img/mark.svg">
+  <link rel="stylesheet" href="/site/css/site.css">
+</head>
+<body id="account-page">
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="logo" href="/"><img src="/site/img/logo.svg" alt="Kasa Estate"></a>
+    <nav class="menu" aria-label="Main">
+      <a href="/units.html">Available homes</a>
+      <a href="/contact.html">Contact</a>
+      <a class="login" id="account-link" href="/account.html">Create account</a>
+    </nav>
+  </div>
+</header>
+
+<div class="page-banner"><div class="wrap"><h1>Your account</h1></div></div>
+<main class="wrap narrow">
+  <div id="signed-out">
+    <p class="lead">You can look at the available homes without an account. To enquire about renting a home, create a free account first.</p>
+    <div class="tabs" role="group" aria-label="Account">
+      <button id="tab-create" class="tab active" type="button">Create account</button>
+      <button id="tab-signin" class="tab" type="button">Sign in</button>
+    </div>
+
+    <div class="account-card">
+      <form id="create-form">
+        <label class="field"><span>Your name</span><input id="c-name" type="text" maxlength="100" autocomplete="name" required></label>
+        <label class="field"><span>Email</span><input id="c-email" type="email" maxlength="150" autocomplete="email" required></label>
+        <label class="field"><span>Phone number</span><input id="c-phone" type="tel" maxlength="20" autocomplete="tel" required></label>
+        <label class="field"><span>Password</span><input id="c-password" type="password" minlength="8" maxlength="64" autocomplete="new-password" required></label>
+        <p class="hint">8 to 64 characters.</p>
+        <label class="field"><span>Repeat the password</span><input id="c-password2" type="password" maxlength="64" autocomplete="new-password" required></label>
+        <label class="check">
+          <input id="c-consent" type="checkbox" required>
+          <span>I agree that Kasa Estate may keep these details so that I can send enquiries, as described in the <a href="/privacy.html">privacy notice</a>.</span>
+        </label>
+        <p id="create-status" class="notice" role="status" hidden></p>
+        <button class="btn btn-primary" type="submit">Create account</button>
+      </form>
+
+      <form id="signin-form" hidden>
+        <label class="field"><span>Email</span><input id="s-email" type="email" maxlength="150" autocomplete="username" required></label>
+        <label class="field"><span>Password</span><input id="s-password" type="password" maxlength="64" autocomplete="current-password" required></label>
+        <p id="signin-status" class="notice" role="status" hidden></p>
+        <button class="btn btn-primary" type="submit">Sign in</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="signed-in" class="account-card" hidden>
+    <h2 id="welcome"></h2>
+    <p id="who" class="lead"></p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/units.html">See available homes</a>
+      <button id="signout" class="btn" type="button">Sign out</button>
+    </div>
+    <details class="danger">
+      <summary>Delete my account</summary>
+      <p class="hint">This removes your account and sign-ins. Enquiries you already sent stay with us, so we can answer them.</p>
+      <form id="delete-form">
+        <label class="field"><span>Your password</span><input id="d-password" type="password" maxlength="64" autocomplete="current-password" required></label>
+        <p id="delete-status" class="notice" role="status" hidden></p>
+        <button class="btn" type="submit">Delete my account</button>
+      </form>
+    </details>
+  </div>
+  <noscript><p class="notice">This page needs JavaScript.</p></noscript>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <img class="footer-logo" src="/site/img/logo-light.svg" alt="Kasa Estate">
+      <p>Property management in Nairobi</p>
+    </div>
+    <div>
+      <h3>Contact us</h3>
+      <ul class="footer-list">
+        <li>Phone: <a href="tel:+254717189463">0717189463</a></li>
+        <li>Email: <a href="mailto:kasa.estate1@gmail.com">kasa.estate1@gmail.com</a></li>
+        <li>Location: Remote, serving Nairobi</li>
+        <li><a href="/contact.html">Send us a message</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Explore</h3>
+      <ul class="footer-list">
+        <li><a href="/units.html">Available homes</a></li>
+        <li><a href="/contact.html?kind=MANAGEMENT">I own property</a></li>
+        <li><a href="/account.html">Create account</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">
+    <p><a href="/privacy.html">Privacy notice</a></p>
+  </div>
+</footer>
+<script type="module" src="/site/js/nav.js"></script>
+<script type="module" src="/site/js/account.js"></script>
+</body>
+</html>

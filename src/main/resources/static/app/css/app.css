@@ -161,3 +161,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #9fd2c3; border-c
   .paper { border: none; padding: 0; max-width: none; border-radius: 0; }
   .table-wrap { overflow: visible; }
 }
+
+/* ---- links back to the public website ---- */
+.sidebar .sidebar-foot a { display: flex; align-items: center; justify-content: center; gap: .5rem; padding: .55rem .9rem; border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; background: rgba(255, 255, 255, .08); color: #fff; text-decoration: none; font-weight: 600; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+.sidebar .sidebar-foot a::after { content: "\2197"; }
+.sidebar .sidebar-foot a:hover { background: var(--accent); border-color: var(--accent); color: #2b2100; }
+.login-card .login-back a { display: inline-block; padding: .45rem 1.1rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--brand); text-decoration: none; font-weight: 600; transition: background .15s ease, color .15s ease; }
+.login-card .login-back a:hover { background: var(--brand); border-color: var(--brand); color: #fff; }

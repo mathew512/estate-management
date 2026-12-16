@@ -40,14 +40,11 @@ public class PublicService {
     /** Vacant units of properties a manager has chosen to list. Nothing about tenants or internal records. */
     @Transactional(readOnly = true)
     public List<PublicUnit> vacantUnits() {
-        List<Base> base = jdbc.sql("""
-                SELECT u.id, p.name AS property_name, p.location, u.unit_number, u.base_rent,
-                       u.bedrooms, u.bathrooms, u.description
-                FROM units u
-                JOIN properties p ON p.id = u.property_id
-                WHERE p.public_listing = TRUE AND u.status = 'VACANT'
-                ORDER BY p.name, u.unit_number
-                LIMIT 200""")
+        List<Base> base = jdbc.sql("SELECT u.id, p.name AS property_name, p.location, u.unit_number, u.base_rent,"
+                + " u.bedrooms, u.bathrooms, u.description"
+                + " FROM units u JOIN properties p ON p.id = u.property_id"
+                + " WHERE p.public_listing = TRUE AND u.status = 'VACANT'"
+                + " ORDER BY p.name, u.unit_number LIMIT 200")
             .query((rs, rowNum) -> new Base(
                 rs.getObject("id", UUID.class),
                 rs.getString("property_name"),
@@ -80,19 +77,22 @@ public class PublicService {
     @Transactional(readOnly = true)
     public Optional<byte[]> photo(UUID photoId, boolean thumb) {
         String column = thumb ? "ph.thumb" : "ph.content"; // fixed text, never taken from the request
-        return jdbc.sql("SELECT " + column + """
-                 FROM unit_photos ph
-                JOIN units u ON u.id = ph.unit_id
-                JOIN properties p ON p.id = u.property_id
-                WHERE ph.id = :id AND u.status = 'VACANT' AND p.public_listing = TRUE""")
+        return jdbc.sql("SELECT " + column + " FROM unit_photos ph"
+                + " JOIN units u ON u.id = ph.unit_id"
+                + " JOIN properties p ON p.id = u.property_id"
+                + " WHERE ph.id = :id AND u.status = 'VACANT' AND p.public_listing = TRUE")
             .param("id", photoId)
             .query((rs, n) -> rs.getBytes(1))
             .optional();
     }
 
-    /** Stores the enquiry and, if an address is configured, queues an email to the team. */
-    @Transactional
     public void submitEnquiry(EnquiryRequest request) {
+        submitEnquiry(request, null);
+    }
+
+    /** Stores the enquiry and, if an address is configured, queues an email to the team. accountId may be null. */
+    @Transactional
+    public void submitEnquiry(EnquiryRequest request, UUID accountId) {
         // A unit is attached only if it really is public and vacant, so this cannot be used to probe other units.
         UUID unitId = (request.unitId() != null && isPublicVacant(request.unitId())) ? request.unitId() : null;
 
@@ -101,16 +101,16 @@ public class PublicService {
         String email = (request.email() == null || request.email().isBlank()) ? null : clean(request.email());
         String message = clean(request.message());
 
-        String id = jdbc.sql("""
-                INSERT INTO enquiries (kind, full_name, phone_number, email, message, unit_id)
-                VALUES (:kind, :name, :phone, CAST(:email AS varchar), :message, CAST(:unit AS uuid))
-                RETURNING CAST(id AS text)""")
+        String id = jdbc.sql("INSERT INTO enquiries (kind, full_name, phone_number, email, message, unit_id, site_account_id)"
+                + " VALUES (:kind, :name, :phone, CAST(:email AS varchar), :message, CAST(:unit AS uuid),"
+                + " CAST(:account AS uuid)) RETURNING CAST(id AS text)")
             .param("kind", request.kind().name())
             .param("name", name)
             .param("phone", phone)
             .param("email", email)
             .param("message", message)
             .param("unit", unitId)
+            .param("account", accountId)
             .query(String.class)
             .single();
 
@@ -118,10 +118,8 @@ public class PublicService {
             return;
         }
 
-        String unitLabel = unitId == null ? null : jdbc.sql("""
-                SELECT p.name || ' / ' || u.unit_number
-                FROM units u JOIN properties p ON p.id = u.property_id
-                WHERE u.id = :id""")
+        String unitLabel = unitId == null ? null : jdbc.sql("SELECT p.name || ' / ' || u.unit_number"
+                + " FROM units u JOIN properties p ON p.id = u.property_id WHERE u.id = :id")
             .param("id", unitId)
             .query(String.class)
             .single();
@@ -133,6 +131,9 @@ public class PublicService {
         if (email != null) {
             body.append("Email: ").append(email).append('\n');
         }
+        if (accountId != null) {
+            body.append("Sent from a website account\n");
+        }
         if (unitLabel != null) {
             body.append("About the unit: ").append(unitLabel).append('\n');
         }
@@ -143,9 +144,8 @@ public class PublicService {
     }
 
     private boolean isPublicVacant(UUID unitId) {
-        Long count = jdbc.sql("""
-                SELECT count(*) FROM units u JOIN properties p ON p.id = u.property_id
-                WHERE u.id = :id AND u.status = 'VACANT' AND p.public_listing = TRUE""")
+        Long count = jdbc.sql("SELECT count(*) FROM units u JOIN properties p ON p.id = u.property_id"
+                + " WHERE u.id = :id AND u.status = 'VACANT' AND p.public_listing = TRUE")
             .param("id", unitId)
             .query(Long.class)
             .single();
