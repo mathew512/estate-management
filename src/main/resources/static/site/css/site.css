@@ -185,3 +185,12 @@ fieldset.choices input, .check input { width: auto; margin-right: .5rem; }
 .hint { color: var(--muted); font-size: .9rem; margin: -.4rem 0 1rem; }
 details.danger { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
 details.danger summary { cursor: pointer; font-weight: 600; }
+
+/* ---- Christmas (shown by season.js from 1 December to 6 January) ---- */
+.logo.xmas { display: inline-flex; align-items: center; gap: .7rem; }
+.xmas-badge { display: inline-flex; align-items: center; gap: .4rem; background: #fff4f3; border: 1px solid #f3c3c0; color: #b3261e; font-weight: 700; font-size: .85rem; padding: .2rem .75rem .2rem .45rem; border-radius: 999px; white-space: nowrap; }
+.logo.xmas .xmas-badge img { height: 26px; width: auto; display: block; }
+@media (max-width: 520px) {
+  .xmas-badge .xmas-text { display: none; }
+  .xmas-badge { padding: .2rem .45rem; }
+}

@@ -1,3 +1,4 @@
+import './season.js';
 import { token, clear, siteApi } from './siteauth.js';
 
 // When a visitor is signed in, the menu says so instead of offering to create an account.
