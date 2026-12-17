@@ -35,6 +35,7 @@
         <label class="field"><span>Your name</span><input id="c-name" type="text" maxlength="100" autocomplete="name" required></label>
         <label class="field"><span>Email</span><input id="c-email" type="email" maxlength="150" autocomplete="email" required></label>
         <label class="field"><span>Phone number</span><input id="c-phone" type="tel" maxlength="20" autocomplete="tel" required></label>
+        <p class="hint">Use a phone that gets SMS. If you forget your password, we send a code to this number.</p>
         <label class="field"><span>Password</span><input id="c-password" type="password" minlength="8" maxlength="64" autocomplete="new-password" required></label>
         <p class="hint">8 to 64 characters.</p>
         <label class="field"><span>Repeat the password</span><input id="c-password2" type="password" maxlength="64" autocomplete="new-password" required></label>
@@ -51,6 +52,23 @@
         <label class="field"><span>Password</span><input id="s-password" type="password" maxlength="64" autocomplete="current-password" required></label>
         <p id="signin-status" class="notice" role="status" hidden></p>
         <button class="btn btn-primary" type="submit">Sign in</button>
+        <p class="hint"><button id="forgot" class="link-button" type="button">Forgot your password?</button></p>
+      </form>
+
+      <form id="reset-form" hidden>
+        <p class="lead">We will send a 6-digit code by SMS to the phone number saved on your account.</p>
+        <label class="field"><span>Your email</span><input id="r-email" type="email" maxlength="150" autocomplete="username" required></label>
+        <button id="reset-send" class="btn" type="button">Send me a code</button>
+
+        <div id="reset-step2" hidden>
+          <label class="field"><span>The code from the SMS</span><input id="r-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+          <label class="field"><span>New password</span><input id="r-password" type="password" minlength="8" maxlength="64" autocomplete="new-password"></label>
+          <label class="field"><span>Repeat the new password</span><input id="r-password2" type="password" maxlength="64" autocomplete="new-password"></label>
+          <button class="btn btn-primary" type="submit">Change password</button>
+        </div>
+        <p id="reset-status" class="notice" role="status" hidden></p>
+        <p class="hint">No SMS after a few minutes? <a href="/contact.html?kind=OTHER">Contact us</a> and we will help.</p>
+        <p class="hint"><button id="back-to-signin" class="link-button" type="button">Back to sign in</button></p>
       </form>
     </div>
   </div>
@@ -62,15 +80,7 @@
       <a class="btn btn-primary" href="/units.html">See available homes</a>
       <button id="signout" class="btn" type="button">Sign out</button>
     </div>
-    <details class="danger">
-      <summary>Delete my account</summary>
-      <p class="hint">This removes your account and sign-ins. Enquiries you already sent stay with us, so we can answer them.</p>
-      <form id="delete-form">
-        <label class="field"><span>Your password</span><input id="d-password" type="password" maxlength="64" autocomplete="current-password" required></label>
-        <p id="delete-status" class="notice" role="status" hidden></p>
-        <button class="btn" type="submit">Delete my account</button>
-      </form>
-    </details>
+    <p class="hint">To change your password or close your account, <a href="/contact.html?kind=OTHER">contact us</a>.</p>
   </div>
   <noscript><p class="notice">This page needs JavaScript.</p></noscript>
 </main>

@@ -33,6 +33,7 @@ public class SiteAccountService {
 
     private static final String TAKEN = "An account with this email already exists. Sign in instead.";
     private static final String INVALID = "Invalid email or password";
+    private static final String WEAK = "The password must be 8 to 64 characters";
     private static final Duration LIFETIME = Duration.ofDays(30);
     private static final int MAX_SESSIONS = 10;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -51,7 +52,7 @@ public class SiteAccountService {
     @Transactional
     public Session register(String fullName, String email, String phone, String password) {
         if (!usable(password) || password.length() < 8) {
-            throw new IllegalArgumentException("The password must be 8 to 64 characters");
+            throw new IllegalArgumentException(WEAK);
         }
         String mail = normalizeEmail(email);
         Long existing = jdbc.sql("SELECT count(*) FROM site_accounts WHERE lower(email) = :e")
@@ -120,18 +121,29 @@ public class SiteAccountService {
         jdbc.sql("DELETE FROM site_sessions WHERE token_hash = :hash").param("hash", fingerprint(token)).update();
     }
 
-    /** Deletes the account and its sign-ins. Enquiries it sent are kept, without the link to the account. */
+    /** Sets a new password and signs the account out everywhere. Used by the admin and by the SMS code reset. */
     @Transactional
-    public void deleteAccount(UUID accountId, String password) {
-        String hash = jdbc.sql("SELECT password_hash FROM site_accounts WHERE id = :id")
-            .param("id", accountId)
-            .query(String.class)
-            .optional()
-            .orElseThrow(() -> new SiteAuthException("Please sign in again."));
-        if (!usable(password) || !encoder.matches(password, hash)) {
-            throw new IllegalArgumentException("That password is not right");
+    public void setPassword(UUID accountId, String newPassword) {
+        if (!usable(newPassword) || newPassword.length() < 8) {
+            throw new IllegalArgumentException(WEAK);
         }
-        jdbc.sql("DELETE FROM site_accounts WHERE id = :id").param("id", accountId).update();
+        int changed = jdbc.sql("UPDATE site_accounts SET password_hash = :hash WHERE id = :id")
+            .param("hash", encoder.encode(newPassword))
+            .param("id", accountId)
+            .update();
+        if (changed == 0) {
+            throw new IllegalArgumentException("Website account not found: " + accountId);
+        }
+        jdbc.sql("DELETE FROM site_sessions WHERE account_id = :id").param("id", accountId).update();
+    }
+
+    /** Deletes the account, its sign-ins and its reset codes. Enquiries it sent are kept, without the link. */
+    @Transactional
+    public void deleteById(UUID accountId) {
+        int removed = jdbc.sql("DELETE FROM site_accounts WHERE id = :id").param("id", accountId).update();
+        if (removed == 0) {
+            throw new IllegalArgumentException("Website account not found: " + accountId);
+        }
     }
 
     @Scheduled(cron = "0 20 3 * * *", zone = "Africa/Nairobi")

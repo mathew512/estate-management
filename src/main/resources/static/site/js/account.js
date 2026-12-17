@@ -1,7 +1,8 @@
 import { token, save, clear, siteApi, safeNext } from './siteauth.js';
 
 const $ = id => document.getElementById(id);
-const next = safeNext(new URLSearchParams(location.search).get('next'));
+const params = new URLSearchParams(location.search);
+const next = safeNext(params.get('next'));
 
 function say(el, message, isError) {
   el.textContent = message;
@@ -9,12 +10,14 @@ function say(el, message, isError) {
   el.hidden = !message;
 }
 
-function showForm(which) {
-  const create = which === 'create';
-  $('create-form').hidden = !create;
-  $('signin-form').hidden = create;
-  $('tab-create').classList.toggle('active', create);
-  $('tab-signin').classList.toggle('active', !create);
+const messageOf = result => (result.data && result.data.message) || 'Something went wrong. Please try again.';
+
+function show(which) {
+  $('create-form').hidden = which !== 'create';
+  $('signin-form').hidden = which !== 'signin';
+  $('reset-form').hidden = which !== 'reset';
+  $('tab-create').classList.toggle('active', which === 'create');
+  $('tab-signin').classList.toggle('active', which !== 'create');
 }
 
 function showSignedIn(account) {
@@ -24,13 +27,14 @@ function showSignedIn(account) {
   $('who').textContent = account.email + ' \u00B7 ' + account.phoneNumber;
 }
 
-function showSignedOut() {
-  $('signed-in').hidden = true;
-  $('signed-out').hidden = false;
-}
-
-$('tab-create').addEventListener('click', () => showForm('create'));
-$('tab-signin').addEventListener('click', () => showForm('signin'));
+$('tab-create').addEventListener('click', () => show('create'));
+$('tab-signin').addEventListener('click', () => show('signin'));
+$('forgot').addEventListener('click', () => {
+  $('r-email').value = $('s-email').value;
+  say($('reset-status'), '', false);
+  show('reset');
+});
+$('back-to-signin').addEventListener('click', () => show('signin'));
 
 $('create-form').addEventListener('submit', async event => {
   event.preventDefault();
@@ -57,7 +61,7 @@ $('create-form').addEventListener('submit', async event => {
     location.href = next;
     return;
   }
-  say(status, (result.data && result.data.message) || 'Something went wrong. Please try again.', true);
+  say(status, messageOf(result), true);
 });
 
 $('signin-form').addEventListener('submit', async event => {
@@ -79,7 +83,60 @@ $('signin-form').addEventListener('submit', async event => {
     return;
   }
   $('s-password').value = '';
-  say(status, (result.data && result.data.message) || 'Something went wrong. Please try again.', true);
+  say(status, messageOf(result), true);
+});
+
+// Forgotten password, step 1: ask for a code
+$('reset-send').addEventListener('click', async event => {
+  const status = $('reset-status');
+  say(status, '', false);
+  const email = $('r-email').value.trim();
+  if (!email) {
+    say(status, 'Type your email address first.', true);
+    return;
+  }
+  const button = event.currentTarget;
+  button.disabled = true;
+  const result = await siteApi('POST', '/api/v1/site/password-reset/request', { email });
+  button.disabled = false;
+
+  if (result.status === 202) {
+    say(status, messageOf(result), false);
+    $('reset-step2').hidden = false;
+    $('r-code').focus();
+    return;
+  }
+  say(status, messageOf(result), true);
+});
+
+// Step 2: the code and the new password
+$('reset-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const status = $('reset-status');
+  say(status, '', false);
+
+  if ($('r-password').value !== $('r-password2').value) {
+    say(status, 'The two passwords are not the same.', true);
+    return;
+  }
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  const result = await siteApi('POST', '/api/v1/site/password-reset/confirm', {
+    email: $('r-email').value.trim(),
+    code: $('r-code').value.trim(),
+    newPassword: $('r-password').value,
+  });
+  button.disabled = false;
+
+  if (result.status === 200) {
+    $('s-email').value = $('r-email').value.trim();
+    ['r-code', 'r-password', 'r-password2'].forEach(id => { $(id).value = ''; });
+    $('reset-step2').hidden = true;
+    show('signin');
+    say($('signin-status'), 'Your password has been changed. Sign in with the new one.', false);
+    return;
+  }
+  say(status, messageOf(result), true);
 });
 
 $('signout').addEventListener('click', async () => {
@@ -88,23 +145,8 @@ $('signout').addEventListener('click', async () => {
   location.href = '/';
 });
 
-$('delete-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const status = $('delete-status');
-  say(status, '', false);
-  if (!window.confirm('Delete your account for good? Enquiries you already sent are kept.')) return;
-
-  const result = await siteApi('POST', '/api/v1/site/delete-account', { password: $('d-password').value });
-  if (result.status === 204) {
-    clear();
-    location.href = '/';
-    return;
-  }
-  say(status, (result.data && result.data.message) || 'Something went wrong. Please try again.', true);
-});
-
 async function start() {
-  if (new URLSearchParams(location.search).get('tab') === 'signin') showForm('signin');
+  if (params.get('tab') === 'signin') show('signin');
 
   if (token()) {
     const result = await siteApi('GET', '/api/v1/site/me');
@@ -114,7 +156,6 @@ async function start() {
     }
     if (result.status === 401) clear();
   }
-  showSignedOut();
 }
 
 start();

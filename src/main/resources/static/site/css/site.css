@@ -194,3 +194,6 @@ details.danger summary { cursor: pointer; font-weight: 600; }
   .xmas-badge .xmas-text { display: none; }
   .xmas-badge { padding: .2rem .45rem; }
 }
+
+.link-button { font: inherit; font-weight: 600; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; }
+.link-button:hover { color: var(--brand-dark); }

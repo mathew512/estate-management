@@ -22,6 +22,7 @@ import { renderEnquiries } from './views/enquiries.js';
 import { renderReports } from './views/reports.js';
 import { renderAudit } from './views/audit.js';
 import { renderSecurity } from './views/security.js';
+import { renderSiteAccounts } from './views/siteAccounts.js';
 import { renderNotifications } from './views/notifications.js';
 import { renderUsers } from './views/users.js';
 import { renderAccount } from './views/account.js';
@@ -69,6 +70,7 @@ export const routes = [
   { path: '/users', title: 'Users', group: 'Administration', roles: ADMIN_ONLY, render: renderUsers },
   { path: '/audit', title: 'Audit log', group: 'Administration', roles: ADMIN_ONLY, render: renderAudit },
   { path: '/security', title: 'Security log', group: 'Administration', roles: ADMIN_ONLY, render: renderSecurity },
+  { path: '/site-accounts', title: 'Website accounts', group: 'Administration', roles: ADMIN_ONLY, render: renderSiteAccounts },
   { path: '/notifications', title: 'Notifications', group: 'Administration', roles: ADMIN_ONLY, render: renderNotifications },
   { path: '/account', title: 'Account', roles: EVERYONE, hidden: true, render: renderAccount },
 ].map(r => ({ ...r, regex: new RegExp('^' + r.path.replace(':id', ID_PATTERN) + '$') }));

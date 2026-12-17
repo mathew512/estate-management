@@ -177,32 +177,6 @@ class SiteAccountApiTest extends ApiTestSupport {
             .isEqualTo(400);
     }
 
-    @Test
-    void anAccountCanBeDeletedWithItsPasswordAndEnquiriesAreKeptWithoutTheLink() {
-        String email = "gone." + shortId() + "@example.com";
-        String token = register("Gus Gone", email, PASSWORD).field("token");
-        String name = "Gus " + shortId();
-        post("/api/v1/site/enquiries", token, enquiryJson("RENT", name, ""));
-
-        Response wrong = post("/api/v1/site/delete-account", token, "{\"password\":\"Wrong-Password-1\"}");
-        assertThat(wrong.status()).isEqualTo(400);
-        assertThat(wrong.body()).contains("not right");
-        assertThat(get("/api/v1/site/me", token, null).status()).isEqualTo(200);
-
-        assertThat(post("/api/v1/site/delete-account", token, "{\"password\":\"" + PASSWORD + "\"}").status())
-            .isEqualTo(204);
-
-        assertThat(get("/api/v1/site/me", token, null).status()).isEqualTo(401);
-        assertThat(post("/api/v1/site/login", null, loginJson(email, PASSWORD)).status()).isEqualTo(400);
-        long accounts = jdbc().sql("SELECT count(*) FROM site_accounts WHERE email = :e").param("e", email)
-            .query(Long.class).single();
-        assertThat(accounts).isZero();
-        assertThat(enquiries(name)).isEqualTo(1);
-        long unlinked = jdbc().sql("SELECT count(*) FROM enquiries WHERE full_name = :n AND site_account_id IS NULL")
-            .param("n", name).query(Long.class).single();
-        assertThat(unlinked).isEqualTo(1);
-    }
-
     // ------------------------------------------------------------------ helpers
 
     private Response register(String name, String email, String password) {

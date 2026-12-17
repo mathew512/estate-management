@@ -10,7 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 
-/** Limits for the website's visitor accounts: creating accounts and signing in. */
+/** Limits for the website's visitor accounts: creating accounts, signing in and asking for reset codes. */
 @Component
 public class SiteRateLimits {
 
@@ -19,6 +19,7 @@ public class SiteRateLimits {
     private final SlidingWindowLimiter registerByIp;
     private final SlidingWindowLimiter loginByIp;
     private final SlidingWindowLimiter loginByEmail;
+    private final SlidingWindowLimiter resetByIp;
 
     public SiteRateLimits(
         @Value("${ratelimit.site.window-minutes:15}") int windowMinutes,
@@ -30,6 +31,8 @@ public class SiteRateLimits {
         this.registerByIp = new SlidingWindowLimiter(registerPerIp, Duration.ofHours(1), MAX_KEYS);
         this.loginByIp = new SlidingWindowLimiter(loginPerIp, window, MAX_KEYS);
         this.loginByEmail = new SlidingWindowLimiter(loginPerEmail, window, MAX_KEYS);
+        // Each account is also held to three codes an hour by the reset service itself.
+        this.resetByIp = new SlidingWindowLimiter(60, Duration.ofHours(1), MAX_KEYS);
     }
 
     public void beforeRegister(String ip) {
@@ -59,12 +62,21 @@ public class SiteRateLimits {
         loginByEmail.clear(normalize(email));
     }
 
+    /** Asking for a reset code, or trying one. */
+    public void beforeReset(String ip) {
+        Decision decision = resetByIp.tryAcquire(ipKey(ip), Instant.now());
+        if (!decision.allowed()) {
+            throw new TooManyRequestsException(decision.retryAfterSeconds());
+        }
+    }
+
     @Scheduled(fixedDelay = 300_000)
     public void cleanup() {
         Instant now = Instant.now();
         registerByIp.cleanup(now);
         loginByIp.cleanup(now);
         loginByEmail.cleanup(now);
+        resetByIp.cleanup(now);
     }
 
     private static String ipKey(String ip) {

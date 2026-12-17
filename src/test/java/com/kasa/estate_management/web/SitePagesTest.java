@@ -34,7 +34,7 @@ class SitePagesTest extends ApiTestSupport {
     @Test
     void theAccountPageItsScriptsAndTheUnderlineFreeFooterLinksAreServed() {
         String account = api().send("GET", "/account.html", null, null).body();
-        assertThat(account).contains("id=\"create-form\"").contains("id=\"signin-form\"").contains("id=\"delete-form\"");
+        assertThat(account).contains("id=\"create-form\"").contains("id=\"signin-form\"").contains("id=\"reset-form\"").doesNotContain("id=\"delete-form\"");
 
         for (String file : List.of("/site/js/siteauth.js", "/site/js/nav.js", "/site/js/account.js")) {
             assertThat(api().send("GET", file, null, null).status()).as(file).isEqualTo(200);

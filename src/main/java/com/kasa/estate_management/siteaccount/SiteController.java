@@ -7,9 +7,10 @@ import com.kasa.estate_management.security.SiteRateLimits;
 import com.kasa.estate_management.siteaccount.SiteAccountService.Account;
 import com.kasa.estate_management.siteaccount.SiteAccountService.Session;
 import com.kasa.estate_management.siteaccount.SiteDtos.AccountResponse;
-import com.kasa.estate_management.siteaccount.SiteDtos.DeleteRequest;
+import com.kasa.estate_management.siteaccount.SiteDtos.ConfirmResetRequest;
 import com.kasa.estate_management.siteaccount.SiteDtos.LoginRequest;
 import com.kasa.estate_management.siteaccount.SiteDtos.RegisterRequest;
+import com.kasa.estate_management.siteaccount.SiteDtos.ResetRequest;
 import com.kasa.estate_management.siteaccount.SiteDtos.SessionResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -22,6 +23,7 @@ import java.util.Map;
 /**
  * The website's visitor accounts. These addresses are public on purpose: a visitor signs in with their own token
  * in the X-Site-Token header. That token is useless everywhere else, and staff tokens are useless here.
+ * Visitors cannot delete their accounts: an administrator does that.
  */
 @RestController
 @RequestMapping("/api/v1/site")
@@ -32,13 +34,15 @@ public class SiteController {
         Map.of("message", "Thank you. We have received your message and will contact you shortly.");
 
     private final SiteAccountService accounts;
+    private final SitePasswordResetService resets;
     private final SiteRateLimits limits;
     private final RateLimitService rateLimitService;
     private final PublicService publicService;
 
-    public SiteController(SiteAccountService accounts, SiteRateLimits limits,
+    public SiteController(SiteAccountService accounts, SitePasswordResetService resets, SiteRateLimits limits,
                           RateLimitService rateLimitService, PublicService publicService) {
         this.accounts = accounts;
+        this.resets = resets;
         this.limits = limits;
         this.rateLimitService = rateLimitService;
         this.publicService = publicService;
@@ -72,6 +76,26 @@ public class SiteController {
         return toResponse(require(token));
     }
 
+    /** Always the same answer, so nobody can use this to find out which emails have accounts. */
+    @PostMapping("/password-reset/request")
+    public ResponseEntity<Map<String, String>> requestReset(@Valid @RequestBody ResetRequest request,
+                                                            HttpServletRequest http) {
+        limits.beforeReset(http.getRemoteAddr());
+        resets.request(request.email());
+        return ResponseEntity.accepted().body(Map.of("message",
+            "If that email has an account, we have sent a 6-digit code by SMS to the phone number on it. "
+                + "It works for 10 minutes."));
+    }
+
+    @PostMapping("/password-reset/confirm")
+    public Map<String, String> confirmReset(@Valid @RequestBody ConfirmResetRequest request, HttpServletRequest http) {
+        limits.beforeReset(http.getRemoteAddr());
+        if (!resets.confirm(request.email(), request.code(), request.newPassword())) {
+            throw new IllegalArgumentException("That code is not right or has expired. Ask for a new one.");
+        }
+        return Map.of("message", "Your password has been changed. You can sign in now.");
+    }
+
     /** An enquiry from a signed-in visitor. Looking for a home must come through here. */
     @PostMapping("/enquiries")
     public ResponseEntity<Map<String, String>> enquire(@RequestHeader(name = HEADER, required = false) String token,
@@ -85,14 +109,6 @@ public class SiteController {
         }
         publicService.submitEnquiry(request, account.id());
         return ResponseEntity.accepted().body(ACCEPTED);
-    }
-
-    @PostMapping("/delete-account")
-    public ResponseEntity<Void> deleteAccount(@RequestHeader(name = HEADER, required = false) String token,
-                                              @Valid @RequestBody DeleteRequest request) {
-        Account account = require(token);
-        accounts.deleteAccount(account.id(), request.password());
-        return ResponseEntity.noContent().build();
     }
 
     private Account require(String token) {
